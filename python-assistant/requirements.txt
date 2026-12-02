@@ -1,0 +1,10 @@
+openai
+python-dotenv
+SpeechRecognition
+pyaudio
+playsound==1.2.2
+wikipedia
+edge-tts
+chromadb
+sentence-transformers
+pypdf

@@ -1,0 +1,19 @@
+# Secrets
+.env
+
+# Generated document index (rebuild locally with index_documents.py)
+chroma_db/
+
+# Personal documents (don't commit your own files here)
+documents/*
+!documents/.gitkeep
+
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# OS
+.DS_Store
+Thumbs.db
