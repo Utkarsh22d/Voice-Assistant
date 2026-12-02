@@ -260,12 +260,30 @@ function typeOut(p, text){
   });
 }
 
+// Vox's voice: prefer a female British English voice, fall back gracefully.
+const FEMALE = /female|libby|sonia|maisie|hazel|serena|kate|martha|stephanie|susan|fiona|en-gb-x-(gba|gbc|fis)/i;
+const MALE = /\bmale\b|daniel|george|ryan|thomas|oliver|arthur|james|en-gb-x-(gbb|gbd|rjs)/i;
+function pickVoice(){
+  const v = speechSynthesis.getVoices();
+  let best = null, top = -1;
+  for (const x of v) {
+    const id = x.name + ' ' + x.voiceURI, gb = /^en[-_]GB$/i.test(x.lang);
+    let sc = 0;
+    if (gb) sc += 10; else if (/^en/i.test(x.lang)) sc += 1;
+    if (FEMALE.test(id) && !/\bmale\b/i.test(id.replace(/female/ig, ''))) sc += 6;
+    if (MALE.test(id.replace(/female/ig, ''))) sc -= 8;
+    if (/online|natural|neural/i.test(id)) sc += 2;
+    if (sc > top) { top = sc; best = x; }
+  }
+  return best;
+}
+
 function speak(text){
   if (!('speechSynthesis' in window)) return Promise.resolve();
   speechSynthesis.cancel();
   return new Promise(res => {
-    const u = new SpeechSynthesisUtterance(text), v = speechSynthesis.getVoices();
-    u.voice = v.find(x => x.lang === 'en-IN') || v.find(x => x.lang === 'en-US') || v.find(x => x.lang.startsWith('en')) || null;
+    const u = new SpeechSynthesisUtterance(text);
+    u.voice = pickVoice(); u.lang = 'en-GB'; u.rate = 1; u.pitch = 1.05;
     u.onboundary = () => { S.pulse = 1; };
     u.onend = u.onerror = () => { S.talking = false; res(); };
     S.talking = true; speechSynthesis.speak(u);
