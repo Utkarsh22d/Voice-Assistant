@@ -1,0 +1,107 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
+const MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
+const STOP = new Set('the and for are with that this from what how does about you your can not was were has have into than then them who which when why its our'.split(' '));
+const tok = s => (s.toLowerCase().match(/[a-z0-9]+/g) || []).filter(w => w.length > 2 && !STOP.has(w));
+
+let DOCS = null;
+function docs() {
+  if (!DOCS) {
+    try { DOCS = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'data', 'chunks.json'), 'utf8')).map(c => ({ ...c, t: tok(c.text) })); }
+    catch { DOCS = []; }
+  }
+  return DOCS;
+}
+
+// BM25 keyword search over the chunks
+function search(q, k = 3) {
+  const D = docs(), terms = [...new Set(tok(q))];
+  if (!D.length || !terms.length) return [];
+  const N = D.length, avg = D.reduce((s, d) => s + d.t.length, 0) / N;
+  const scored = D.map(d => {
+    let score = 0;
+    for (const w of terms) {
+      const tf = d.t.filter(x => x === w).length;
+      if (!tf) continue;
+      const df = D.filter(x => x.t.includes(w)).length;
+      score += Math.log(1 + (N - df + 0.5) / (df + 0.5)) * (tf * 2.5) / (tf + 1.5 * (0.25 + 0.75 * d.t.length / avg));
+    }
+    return { file: d.file, text: d.text, score };
+  }).filter(x => x.score > 0).sort((a, b) => b.score - a.score).slice(0, k);
+  const max = scored[0]?.score || 1;
+  return scored.map(s => ({ ...s, score: +(s.score / max).toFixed(2) }));
+}
+
+async function groq(messages, max) {
+  if (!process.env.GROQ_API_KEY) throw new Error('GROQ_API_KEY is not set on the server.');
+  const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.GROQ_API_KEY}` },
+    body: JSON.stringify({ model: MODEL, messages, max_tokens: max + 400, temperature: 0.3, reasoning_effort: 'low' }),
+  });
+  if (!r.ok) {
+    let detail = '';
+    try { detail = (await r.json()).error?.message || ''; } catch {}
+    throw new Error(`Groq returned ${r.status}${detail ? ': ' + detail.slice(0, 140) : ''}`);
+  }
+  const out = (await r.json()).choices?.[0]?.message?.content;
+  return (out || '').trim() || "Sorry, I couldn't come up with an answer. Try asking again.";
+}
+
+async function wiki(q) {
+  const topic = q.replace(/wikipedia/ig, '').trim();
+  const s = await (await fetch(`https://en.wikipedia.org/w/rest.php/v1/search/title?q=${encodeURIComponent(topic)}&limit=1`)).json();
+  const key = s.pages?.[0]?.key;
+  if (!key) return "I couldn't find that topic on Wikipedia.";
+  const r = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(key)}`);
+  if (!r.ok) return "I couldn't find that topic on Wikipedia.";
+  return ((await r.json()).extract || '').split(/(?<=[.!?])\s+/).slice(0, 2).join(' ');
+}
+
+const hits = new Map();
+const limited = ip => {
+  const now = Date.now(), a = (hits.get(ip) || []).filter(t => now - t < 60000);
+  a.push(now); hits.set(ip, a);
+  return a.length > 20;
+};
+
+export default async function handler(req, res) {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
+  const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'x';
+  if (limited(ip)) return res.status(429).json({ error: 'Too many requests. Wait a minute and try again.' });
+  const text = String(req.body?.message || '').trim().slice(0, 500);
+  if (!text) return res.status(400).json({ error: 'Empty message' });
+  const history = Array.isArray(req.body?.history) ? req.body.history.slice(-6) : [];
+  const q = text.toLowerCase(), timings = {};
+  try {
+    if (/\b(my documents|my files)\b/.test(q)) {
+      const question = text.replace(/(search|ask) my (documents|files)/ig, '').replace(/^[\s,.:?-]+|[\s,.:?-]+$/g, '');
+      if (!question) return res.json({ reply: 'What would you like to know from your documents?', route: 'documents', sources: [], timings });
+      let t = Date.now(); const sources = search(question); timings.retrieve = Date.now() - t;
+      if (!sources.length) return res.json({ reply: "I couldn't find anything relevant in the documents.", route: 'documents', sources, timings });
+      t = Date.now();
+      const reply = await groq([
+        { role: 'system', content: `You answer using ONLY the context below. If the answer isn't in it, say you don't have that information in the documents. Keep it concise.\n\nContext:\n${sources.map(s => s.text).join('\n\n---\n\n')}` },
+        { role: 'user', content: question },
+      ], 200);
+      timings.llm = Date.now() - t;
+      return res.json({ reply, route: 'documents', sources, timings });
+    }
+    if (q.includes('wikipedia')) {
+      const t = Date.now(); const reply = await wiki(text); timings.retrieve = Date.now() - t;
+      return res.json({ reply, route: 'wikipedia', sources: [], timings });
+    }
+    const t = Date.now();
+    const reply = await groq([
+      { role: 'system', content: 'You are a helpful, friendly voice assistant. Keep answers concise and conversational, since they are read aloud.' },
+      ...history.filter(m => m && ['user', 'assistant'].includes(m.role)).map(m => ({ role: m.role, content: String(m.content).slice(0, 600) })),
+      { role: 'user', content: text },
+    ], 150);
+    timings.llm = Date.now() - t;
+    return res.json({ reply, route: 'ai', sources: [], timings });
+  } catch (e) {
+    console.error('chat error:', e.message);
+    return res.status(500).json({ error: e.message });
+  }
+}

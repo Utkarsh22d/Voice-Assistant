@@ -1,0 +1,1 @@
+{"name":"voice-assistant-ui","private":true,"type":"module","scripts":{"index":"node scripts/build-index.js"}}
