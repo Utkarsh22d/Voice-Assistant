@@ -1,6 +1,8 @@
-# Voice Assistant (Vercel version)
+# Vox: Voice Assistant
 
-Chat and voice UI with a document Q&A agent. Llama 3.3 70B runs on Groq (free tier).
+**Live demo: https://voice-assistant-ui-six.vercel.app**
+
+Chat and voice UI with a 3D avatar, a hands-free Live voice mode and document Q&A. gpt-oss-120b runs on Groq (free tier). The original Python version is in `python-assistant/`.
 
 ## Files
 - `index.html` : the whole interface (chat, microphone, live pipeline panel)
