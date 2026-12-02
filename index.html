@@ -36,6 +36,7 @@ body[data-mood=listening] .who span{color:var(--accent)}
 .tools{display:flex;align-items:center;gap:6px;margin-left:auto}
 .ghost{background:none;border:1px solid transparent;border-radius:10px;padding:0 12px;min-height:40px;cursor:pointer;color:var(--muted);font-size:14px;display:flex;align-items:center;gap:8px}
 .ghost:hover{background:var(--soft);color:var(--fg)}
+#voicesel{max-width:190px;min-height:36px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--muted);font-size:13px;padding:0 8px;cursor:pointer}
 .toggle input{position:absolute;opacity:0}
 .sw{width:32px;height:19px;border-radius:10px;background:var(--line);position:relative;transition:background .2s}
 .sw::after{content:"";position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:transform .2s}
@@ -117,6 +118,7 @@ body.live #avatar{top:var(--lt);width:var(--L);height:var(--L);left:calc(50% - v
 @media (max-width:640px){
   :root{--top:clamp(56px,9vh,90px)}
   .ghost span.t{display:none}
+  #voicesel{max-width:118px;font-size:12px}
   body.chatting #avatar{left:10px}
   .fine{display:none}
   #wave{display:none}
@@ -130,6 +132,7 @@ body.live #avatar{top:var(--lt);width:var(--L);height:var(--L);left:calc(50% - v
   <div class="hin">
     <div class="who"><b>Vox</b><span id="status">Online</span></div>
     <div class="tools">
+      <select id="voicesel" aria-label="Voice" title="Choose Vox's voice"><option value="">Voice: Auto (British male)</option></select>
       <label class="ghost toggle" style="cursor:pointer"><input type="checkbox" id="speak" checked><span class="sw"></span><span class="t">Voice replies</span></label>
       <button class="ghost" id="newchat" type="button" hidden aria-label="New chat">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span class="t">New chat</span>
@@ -263,8 +266,11 @@ function typeOut(p, text){
 // Vox's voice: prefer a male British English voice, fall back gracefully.
 const MALE = /\bmale\b|daniel|george|ryan|thomas|oliver|arthur|james|rishi|en-gb-x-(gbb|gbd|rjs)/i;
 const FEMALE = /female|libby|sonia|maisie|hazel|serena|kate|martha|stephanie|susan|fiona|samantha|en-gb-x-(gba|gbc|fis)/i;
+const VKEY = 'vox.voice';
+const saved = () => { try { return localStorage.getItem(VKEY) || ''; } catch { return ''; } };
 function pickVoice(){
-  const v = speechSynthesis.getVoices();
+  const v = speechSynthesis.getVoices(), pick = saved();
+  if (pick){ const m = v.find(x => x.voiceURI === pick); if (m) return m; }
   let best = null, top = -1;
   for (const x of v) {
     const id = x.name + ' ' + x.voiceURI, gb = /^en[-_]GB$/i.test(x.lang);
@@ -278,6 +284,21 @@ function pickVoice(){
   }
   return best;
 }
+function fillVoices(){
+  if (!('speechSynthesis' in window)) { $('#voicesel').hidden = true; return; }
+  const sel = $('#voicesel'), isGB = x => /^en[-_]GB$/i.test(x.lang);
+  const list = speechSynthesis.getVoices().filter(x => /^en/i.test(x.lang)).sort((a, b) => (isGB(b) - isGB(a)) || a.name.localeCompare(b.name));
+  sel.innerHTML = '<option value="">Voice: Auto (British male)</option>';
+  for (const x of list){ const o = document.createElement('option'); o.value = x.voiceURI; o.textContent = x.name.replace(/^Microsoft |^Google /, '') + ' (' + x.lang + ')'; sel.appendChild(o); }
+  sel.value = saved();
+  if (sel.value !== saved()) sel.value = '';
+}
+$('#voicesel').addEventListener('change', e => {
+  try { localStorage.setItem(VKEY, e.target.value); } catch {}
+  speak("Hello, I'm Vox. This is how I sound.");
+});
+if ('speechSynthesis' in window){ speechSynthesis.addEventListener('voiceschanged', fillVoices); }
+fillVoices();
 
 function speak(text){
   if (!('speechSynthesis' in window)) return Promise.resolve();
