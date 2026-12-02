@@ -477,7 +477,7 @@ $('#greet').textContent = (hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon'
 if (location.protocol === 'file:') notice('Open the deployed site instead. This page cannot reach its server from a file.');
 grow();
 
-/* ---------- 3D avatar (Three.js): Ghibli-style portrait of Utkarsh ---------- */
+/* ---------- 3D avatar (Three.js): Ghibli-style unisex portrait ---------- */
 async function initAvatar(){
   const box = $('#avatar');
   let THREE, renderer;
@@ -503,7 +503,7 @@ async function initAvatar(){
   const flat = (c, o = {}) => new THREE.MeshBasicMaterial({color: c, ...o});
   const ink = new THREE.MeshBasicMaterial({color: 0x2b1b17, side: THREE.BackSide});
 
-  const SKIN = 0xEDB78F, HAIR = 0x2a1a16, SHIRT = 0x2a2830;
+  const SKIN = 0xEDB78F, HAIR = 0x2a1a16, SHIRT = 0x3a4a52;
   const skin = toon(SKIN), hairM = toon(HAIR);
   const add = (parent, geo, mat, {p = [0, 0, 0], s = [1, 1, 1], r = [0, 0, 0], o = 0} = {}) => {
     const m = new THREE.Mesh(geo, mat); m.position.set(...p); m.scale.set(...s); m.rotation.set(...r);
@@ -526,23 +526,22 @@ async function initAvatar(){
   // ---- head
   const rig = new THREE.Group(); scene.add(rig);
   add(rig, sph(1, 96, 72), skin, {s: [1.0, 1.04, .96], o: .028});
-  add(rig, sph(.62, 48, 36), skin, {p: [0, -.5, .28], s: [1, .78, .9]}); // soft jaw
+  add(rig, sph(.56, 48, 36), skin, {p: [0, -.5, .3], s: [.95, .78, .9]}); // soft jaw
   for (const sx of [-1, 1]) {
     add(rig, sph(.2, 24, 18), skin, {p: [sx * .99, -.02, -.02], s: [.5, 1.1, .8], o: .05});
     add(rig, sph(.1, 16, 12), toon(0xD9966F), {p: [sx * 1.0, -.02, .06], s: [.35, .7, .5]});
   }
 
-  // ---- hair: swept-up dark waves
-  const cap = add(rig, new THREE.SphereGeometry(1.07, 64, 40, 0, Math.PI * 2, 0, Math.PI * .56), hairM, {p: [0, .03, -.06], r: [-.62, 0, 0], o: .02});
+  // ---- hair: cropped pixie cut with a side-swept fringe
+  const cap = add(rig, new THREE.SphereGeometry(1.07, 64, 40, 0, Math.PI * 2, 0, Math.PI * .47), hairM, {p: [0, .03, -.06], r: [-.55, 0, 0], o: .02});
   const tufts = [
-    [-.55, 1.02, .2, .4, .27, .34, .5], [-.12, 1.14, .25, .44, .3, .36, .15], [.32, 1.12, .2, .44, .3, .36, -.3],
-    [.72, .92, .1, .36, .26, .32, -.8], [-.86, .8, .08, .32, .25, .3, .95], [.02, 1.2, -.2, .5, .3, .4, 0],
-    [-.4, 1.12, -.12, .42, .28, .36, .3], [.5, 1.08, -.12, .42, .28, .36, -.3], [.92, .6, -.1, .26, .3, .3, -.2],
-    [-.98, .52, -.05, .24, .3, .28, .2], [.56, .78, .74, .34, .2, .2, -.5], [-.1, .86, .84, .38, .19, .2, .12],
-    [-.62, .76, .66, .3, .19, .2, .55]
+    [-.3, .98, .2, .38, .2, .3, .3], [.1, 1.03, .15, .4, .2, .32, .1], [.45, .98, .1, .36, .2, .3, -.25],
+    [-.05, 1.06, -.15, .5, .22, .4, 0], [-.58, .9, 0, .3, .2, .3, .6], [.72, .82, 0, .3, .2, .3, -.6],
+    [.05, .8, .92, .52, .16, .14, .3], [-.36, .7, .92, .34, .14, .12, .55], [.4, .86, .86, .32, .14, .12, .08],
+    [-.8, .7, .3, .2, .22, .2, .4]
   ];
   for (const [x, y, z, sx, sy, sz, rz] of tufts) add(rig, sph(1, 24, 18), hairM, {p: [x, y, z], s: [sx, sy, sz], r: [0, 0, rz], o: .06});
-  for (const sx of [-1, 1]) add(rig, new THREE.CapsuleGeometry(.07, .28, 6, 12), hairM, {p: [sx * .96, .12, .3], r: [0, 0, sx * .12], o: .05});
+  for (const sx of [-1, 1]) add(rig, new THREE.CapsuleGeometry(.06, .16, 6, 12), hairM, {p: [sx * .93, .28, .32], r: [0, 0, sx * .1], o: .05});
 
   // ---- eyes: big painted Ghibli eyes
   const eyes = [], pupils = [];
@@ -556,21 +555,20 @@ async function initAvatar(){
     add(pg, sph(.02, 12, 10), flat(0xffffff), {p: [-.05, -.05, .06], s: [1, 1, .5]});
     const lid = new THREE.Mesh(new THREE.TorusGeometry(.21, .02, 8, 28, Math.PI), flat(0x2b1b17));
     lid.position.set(0, .02, .05); lid.scale.set(1.05, .9, 1); g.add(lid);
+    add(g, new THREE.CapsuleGeometry(.014, .1, 4, 8), flat(0x2b1b17), {p: [sx * .2, .1, .06], r: [0, 0, -sx * .9]});
     rig.add(g); eyes.push(g); pupils.push(pg);
   }
   // thick expressive brows
   const brows = [];
   for (const sx of [-1, 1]) {
-    const b = add(rig, new THREE.CapsuleGeometry(.05, .28, 8, 16), hairM, {p: [sx * .38, .43, .9]});
+    const b = add(rig, new THREE.CapsuleGeometry(.036, .24, 8, 16), hairM, {p: [sx * .38, .43, .9]});
     b.rotation.z = Math.PI / 2; b.userData.sx = sx; brows.push(b);
   }
-  // gentle nose, blush, light stubble
+  // gentle nose and blush
   add(rig, sph(.1, 20, 16), toon(0xD9966F), {p: [0, -.14, .97], s: [1, .8, .6]});
   add(rig, new THREE.TorusGeometry(.055, .012, 6, 16, Math.PI), flat(0x9a5a3e), {p: [0, -.19, 1.0], r: [0, 0, Math.PI]});
   const blush = flat(0xff7a7a, {transparent: true, opacity: .32});
   for (const sx of [-1, 1]) { const c = add(rig, sph(.16, 24, 16), blush, {p: [sx * .6, -.17, .76], s: [1.1, .65, .2]}); c.lookAt(sx * 2, -.17, 2); }
-  add(rig, sph(.5, 32, 20), flat(0x2b1b17, {transparent: true, opacity: .05}), {p: [0, -.52, .74], s: [.9, .42, .3]});
-  add(rig, sph(.3, 24, 16), flat(0x2b1b17, {transparent: true, opacity: .07}), {p: [0, -.31, .94], s: [1.1, .22, .2]});
 
   // mouth: wide smile + open mouth with teeth and tongue
   const smile = add(rig, new THREE.TorusGeometry(.25, .03, 12, 40, Math.PI), flat(0x6e2f29), {p: [0, -.28, .93], r: [0, 0, Math.PI]});
