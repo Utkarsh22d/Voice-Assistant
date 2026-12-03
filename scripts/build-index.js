@@ -3,6 +3,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 const SIZE = 500, OVERLAP = 50, chunks = [];
+// Publish only the web page (not documents/ or scripts/) as the static site.
+fs.mkdirSync('public', { recursive: true });
+fs.copyFileSync('index.html', 'public/index.html');
 if (!fs.existsSync('documents')) { console.log('No documents folder; keeping the existing index.'); process.exit(0); }
 for (const f of fs.readdirSync('documents')) {
   if (!/\.(md|txt)$/i.test(f)) continue;
