@@ -36,7 +36,8 @@ body[data-mood=listening] .who span{color:var(--accent)}
 .tools{display:flex;align-items:center;gap:6px;margin-left:auto}
 .ghost{background:none;border:1px solid transparent;border-radius:10px;padding:0 12px;min-height:40px;cursor:pointer;color:var(--muted);font-size:14px;display:flex;align-items:center;gap:8px}
 .ghost:hover{background:var(--soft);color:var(--fg)}
-#voicesel{max-width:190px;min-height:36px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--muted);font-size:13px;padding:0 8px;cursor:pointer}
+#voicesel{max-width:150px;min-height:36px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--muted);font-size:13px;padding:0 8px;cursor:pointer}
+.toggle .t{display:none}
 .toggle input{position:absolute;opacity:0}
 .sw{width:32px;height:19px;border-radius:10px;background:var(--line);position:relative;transition:background .2s}
 .sw::after{content:"";position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:transform .2s}
@@ -46,6 +47,11 @@ body[data-mood=listening] .who span{color:var(--accent)}
 #avatar{position:fixed;z-index:5;pointer-events:none;top:var(--top);left:calc(50% - var(--A)/2);width:var(--A);height:var(--A);transition:top .7s cubic-bezier(.2,.8,.2,1),left .7s cubic-bezier(.2,.8,.2,1),width .7s cubic-bezier(.2,.8,.2,1),height .7s cubic-bezier(.2,.8,.2,1)}
 body.chatting #avatar{top:4px;width:58px;height:58px;left:max(10px,calc(50% - 390px))}
 #avatar canvas{width:100%;height:100%;display:block}
+body[data-mode=chat] #avatar canvas.av-face,body[data-mode=rag] #avatar canvas.av-emoji{display:none!important}
+.modes{position:absolute;left:50%;top:12px;transform:translateX(-50%);display:flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:999px;background:var(--soft);z-index:6}
+.modes button{border:0;background:none;border-radius:999px;padding:0 16px;height:34px;min-width:76px;cursor:pointer;color:var(--muted);font-weight:600;font-size:14px;display:flex;align-items:center;justify-content:center;gap:6px}
+.modes button[aria-selected=true]{background:var(--fg);color:var(--bg)}
+.modes button:not([aria-selected=true]):hover{color:var(--fg)}
 #avatar .fb{display:none;position:absolute;inset:12%;border-radius:50%;background:radial-gradient(circle at 32% 26%,#fff8,transparent 36%),linear-gradient(150deg,#FF8A5B,#FFC83D);box-shadow:inset -8px -10px 20px #0002,0 10px 30px #0002}
 #avatar.fallback .fb{display:block}
 #avatar .fb i{position:absolute;top:40%;width:11%;height:14%;background:#1b1a17;border-radius:50%}
@@ -116,24 +122,36 @@ body.live #avatar{top:var(--lt);width:var(--L);height:var(--L);left:calc(50% - v
 .lv-btn[aria-pressed=true]{background:var(--fg);color:var(--bg)}
 #live small{display:block;margin-top:14px;color:var(--muted);font-size:12.5px}
 @media (max-width:640px){
-  :root{--top:clamp(56px,9vh,90px)}
+  .modes button{min-width:70px;height:32px;padding:0 12px}
   .ghost span.t{display:none}
   #voicesel{max-width:118px;font-size:12px}
   body.chatting #avatar{left:10px}
+  .who{padding-left:56px}
   .fine{display:none}
   #wave{display:none}
   #livebtn span{display:inline}
 }
+@media (max-width:860px){
+  :root{--top:clamp(104px,14vh,128px)}
+  header{height:96px;align-items:flex-end;padding-bottom:6px}
+  .modes{top:8px}
+  body.chatting #avatar{top:44px}
+  #voicesel{max-width:150px}
+}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
-<body data-mood="idle">
+<body data-mood="idle" data-mode="chat">
 <header>
+  <div class="modes" role="tablist" aria-label="Mode">
+    <button type="button" role="tab" id="m-chat" aria-selected="true">Chat</button>
+    <button type="button" role="tab" id="m-rag" aria-selected="false">RAG</button>
+  </div>
   <div class="hin">
     <div class="who"><b>Vox</b><span id="status">Online</span></div>
     <div class="tools">
       <select id="voicesel" aria-label="Voice" title="Choose Vox's voice"><option value="">Voice: Auto (British female)</option></select>
-      <label class="ghost toggle" style="cursor:pointer"><input type="checkbox" id="speak" checked><span class="sw"></span><span class="t">Voice replies</span></label>
+      <label class="ghost toggle" style="cursor:pointer" title="Voice replies"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><input type="checkbox" id="speak" checked aria-label="Voice replies"><span class="sw"></span><span class="t">Voice replies</span></label>
       <button class="ghost" id="newchat" type="button" hidden aria-label="New chat">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span class="t">New chat</span>
       </button>
@@ -144,7 +162,7 @@ body.live #avatar{top:var(--lt);width:var(--L);height:var(--L);left:calc(50% - v
 <div id="avatar" aria-hidden="true"><div class="fb"><i></i><i></i></div></div>
 <div id="hero">
   <h1 id="greet">Hi, I'm Vox</h1>
-  <p>Type below or press Speak and talk to me.</p>
+  <p id="heropt">Type below or press Speak and talk to me.</p>
 </div>
 
 <section id="live" aria-label="Live voice chat with Vox" aria-hidden="true">
@@ -188,7 +206,7 @@ body.live #avatar{top:var(--lt);width:var(--L);height:var(--L);left:calc(50% - v
       </div>
     </div>
   </form>
-  <div class="fine">Vox can make mistakes. Answers about your documents come from the files in this project.</div>
+  <div class="fine" id="fine">Vox can make mistakes. Answers about your documents come from the files in this project.</div>
 </div>
 
 <script type="module">
@@ -270,11 +288,14 @@ function typeOut(p, text){
   });
 }
 
-// Vox's voice: prefer a female British English voice, fall back gracefully.
+// Vox's voice: Chat mode = British female, RAG mode = British male. Falls back gracefully.
 const MALE = /\bmale\b|daniel|george|ryan|thomas|oliver|arthur|james|rishi|en-gb-x-(gbb|gbd|rjs)/i;
 const FEMALE = /female|libby|sonia|maisie|hazel|serena|kate|martha|stephanie|susan|fiona|samantha|en-gb-x-(gba|gbc|fis)/i;
-const VKEY = 'vox.voice';
-const saved = () => { try { return localStorage.getItem(VKEY) || ''; } catch { return ''; } };
+let mode = 'chat';
+try { if (localStorage.getItem('vox.mode') === 'rag') mode = 'rag'; } catch {}
+const VKEY = () => 'vox.voice.' + mode;
+const saved = () => { try { return localStorage.getItem(VKEY()) || ''; } catch { return ''; } };
+const vLabel = () => 'Voice: Auto (British ' + (mode === 'rag' ? 'male' : 'female') + ')';
 function pickVoice(){
   const v = speechSynthesis.getVoices(), pick = saved();
   if (pick){ const m = v.find(x => x.voiceURI === pick); if (m) return m; }
@@ -284,8 +305,8 @@ function pickVoice(){
     let sc = 0;
     if (gb) sc += 10; else if (/^en/i.test(x.lang)) sc += 1;
     const idm = id.replace(/female/ig, 'f');
-    if (FEMALE.test(id)) sc += 6;
-    if (MALE.test(idm)) sc -= 8;
+    const fem = FEMALE.test(id), mal = MALE.test(idm);
+    if (mode === 'rag'){ if (mal) sc += 6; if (fem) sc -= 8; } else { if (fem) sc += 6; if (mal) sc -= 8; }
     if (/online|natural|neural/i.test(id)) sc += 2;
     if (sc > top) { top = sc; best = x; }
   }
@@ -295,13 +316,13 @@ function fillVoices(){
   if (!('speechSynthesis' in window)) { $('#voicesel').hidden = true; return; }
   const sel = $('#voicesel'), isGB = x => /^en[-_]GB$/i.test(x.lang);
   const list = speechSynthesis.getVoices().filter(x => /^en/i.test(x.lang)).sort((a, b) => (isGB(b) - isGB(a)) || a.name.localeCompare(b.name));
-  sel.innerHTML = '<option value="">Voice: Auto (British female)</option>';
+  sel.innerHTML = '<option value="">' + vLabel() + '</option>';
   for (const x of list){ const o = document.createElement('option'); o.value = x.voiceURI; o.textContent = x.name.replace(/^Microsoft |^Google /, '') + ' (' + x.lang + ')'; sel.appendChild(o); }
   sel.value = saved();
   if (sel.value !== saved()) sel.value = '';
 }
 $('#voicesel').addEventListener('change', e => {
-  try { localStorage.setItem(VKEY, e.target.value); } catch {}
+  try { localStorage.setItem(VKEY(), e.target.value); } catch {}
   speak("Hello, I'm Vox. This is how I sound.");
 });
 if ('speechSynthesis' in window){ speechSynthesis.addEventListener('voiceschanged', fillVoices); }
@@ -312,7 +333,7 @@ function speak(text){
   speechSynthesis.cancel();
   return new Promise(res => {
     const u = new SpeechSynthesisUtterance(text);
-    u.voice = pickVoice(); u.lang = 'en-GB'; u.rate = 1; u.pitch = 1.05;
+    u.voice = pickVoice(); u.lang = 'en-GB'; u.rate = 1; u.pitch = mode === 'rag' ? .92 : 1.05;
     u.onboundary = () => { S.pulse = 1; };
     u.onend = u.onerror = () => { S.talking = false; res(); };
     S.talking = true; speechSynthesis.speak(u);
@@ -325,12 +346,12 @@ async function send(text, opts = {}){
   busy = true; input.value = ''; grow(); speechSynthesis.cancel(); S.talking = false;
   addMsg('user', text); setMood('thinking');
   const t0 = performance.now();
-  let d = localCommand(text), wait = null;
+  let d = mode === 'rag' ? null : localCommand(text), wait = null;
   if (!d){
     wait = document.createElement('div'); wait.className = 'msg bot'; wait.innerHTML = '<div class="dots"><span></span><span></span><span></span></div>'; col.appendChild(wait); down();
     const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 45000);
     try {
-      const r = await fetch('/api/chat', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({message: text, history: hist.slice(-6)}), signal: ctrl.signal});
+      const r = await fetch('/api/chat', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({message: text, mode, history: mode === 'rag' ? [] : hist.slice(-6)}), signal: ctrl.signal});
       d = await r.json();
       if (!r.ok) throw new Error(d.error || 'Server error ' + r.status);
     } catch (e){
@@ -343,11 +364,11 @@ async function send(text, opts = {}){
   d.ms = performance.now() - t0;
   if (live) liveCaption(d.reply, 'vox');
   const sp = (opts.forceSpeak || $('#speak').checked) ? speak(d.reply) : null;
-  S.expr = pickExpr(d.reply, text) || 'happy';
+  S.expr = mode === 'rag' ? 'idle' : (pickExpr(d.reply, text) || 'happy');
   setMood('speaking'); S.talking = true;
   const {p, body} = addMsg('bot', '');
   await typeOut(p, d.reply); addActions(body, d); down();
-  hist.push({role: 'user', content: text}, {role: 'assistant', content: d.reply});
+  if (mode !== 'rag') hist.push({role: 'user', content: text}, {role: 'assistant', content: d.reply});
   if (d.open) window.open(d.open, '_blank');
   busy = false;
   if (sp) await sp; else S.talking = false;
@@ -481,7 +502,23 @@ $('#newchat').addEventListener('click', () => {
   document.body.classList.remove('chatting'); $('#newchat').hidden = true; input.focus();
 });
 const hr = new Date().getHours();
-$('#greet').textContent = (hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening') + ', I\'m Vox';
+const greeting = (hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening') + ', I\'m Vox';
+const COPY = {
+  chat: {greet: greeting, hero: 'Type below or press Speak and talk to me.', ph: 'Message Vox', fine: 'Vox can make mistakes. Answers about your documents come from the files in this project.'},
+  rag: {greet: 'Ask your documents', hero: 'Answers come only from your files, with the sources shown.', ph: 'Ask about your documents', fine: 'RAG mode answers only from the files in this project\'s documents folder.'}
+};
+function setMode(m, user){
+  if (user && live) return;
+  mode = m; document.body.dataset.mode = m;
+  $('#m-chat').setAttribute('aria-selected', m === 'chat'); $('#m-rag').setAttribute('aria-selected', m === 'rag');
+  const c = COPY[m]; $('#greet').textContent = c.greet; $('#heropt').textContent = c.hero; input.placeholder = c.ph; $('#fine').textContent = c.fine;
+  if (user){ try { localStorage.setItem('vox.mode', m); } catch {} }
+  speechSynthesis.cancel(); S.talking = false; S.expr = 'idle'; fillVoices();
+  if (user && col.children.length) notice(m === 'rag' ? 'RAG mode: answers come from your documents.' : 'Chat mode: everyday conversation.');
+}
+$('#m-chat').addEventListener('click', () => setMode('chat', true));
+$('#m-rag').addEventListener('click', () => setMode('rag', true));
+setMode(mode, false);
 if (location.protocol === 'file:') notice('Open the deployed site instead. This page cannot reach its server from a file.');
 grow();
 
@@ -528,7 +565,7 @@ function pickExpr(...texts){
 }
 window.pickExpr = pickExpr;
 
-async function initAvatar(){
+async function initEmoji(){
   const box = $('#avatar');
   let THREE, RoomEnvironment, renderer;
   try {
@@ -539,7 +576,7 @@ async function initAvatar(){
 
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
-  box.appendChild(renderer.domElement);
+  renderer.domElement.className = 'av-emoji'; box.appendChild(renderer.domElement);
   const scene = new THREE.Scene();
   scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .04).texture;
   const cam = new THREE.PerspectiveCamera(30, 1, .1, 50); cam.position.set(0, .15, 6.8); cam.lookAt(0, .08, 0);
@@ -669,6 +706,7 @@ async function initAvatar(){
   });
   const clock = new THREE.Clock(); let prev = 0;
   (function frame(){
+    if (document.body.dataset.mode === 'rag'){ requestAnimationFrame(frame); prev = clock.getElapsedTime(); return; }
     const t = clock.getElapsedTime(), dt = Math.min(.05, t - prev); prev = t;
     const w = box.clientWidth, h = box.clientHeight;
     if (w && h && (w !== W || h !== H)){ W = w; H = h; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
@@ -705,7 +743,172 @@ async function initAvatar(){
     requestAnimationFrame(frame);
   })();
 }
-initAvatar();
+initEmoji();
+/* ---------- RAG-mode avatar: Ghibli-style portrait of Utkarsh ---------- */
+async function initFace(){
+  const box = $('#avatar');
+  let THREE, renderer;
+  try {
+    THREE = await import('three');
+    renderer = new THREE.WebGLRenderer({antialias: true, alpha: true, powerPreference: 'high-performance'});
+  } catch (e){ console.warn('3D avatar unavailable:', e); box.classList.add('fallback'); return; }
+
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  renderer.domElement.className = 'av-face'; box.appendChild(renderer.domElement);
+  const scene = new THREE.Scene();
+  const cam = new THREE.PerspectiveCamera(28, 1, .1, 50); cam.position.set(0, -.3, 8.6); cam.lookAt(0, -.4, 0);
+
+  // soft hand-painted lighting
+  scene.add(new THREE.AmbientLight(0xfff1e0, 1.5));
+  const key = new THREE.DirectionalLight(0xfff4e6, 2.6); key.position.set(2.5, 3.5, 5); scene.add(key);
+  const rim = new THREE.DirectionalLight(0x8fe3d8, 1.4); rim.position.set(-4, 2, -3); scene.add(rim);
+
+  // toon shading: four flat tones like painted cels
+  const tone = new THREE.DataTexture(new Uint8Array([120, 185, 235, 255]), 4, 1, THREE.RedFormat);
+  tone.minFilter = tone.magFilter = THREE.NearestFilter; tone.needsUpdate = true;
+  const toon = c => new THREE.MeshToonMaterial({color: c, gradientMap: tone});
+  const flat = (c, o = {}) => new THREE.MeshBasicMaterial({color: c, ...o});
+  const ink = new THREE.MeshBasicMaterial({color: 0x2b1b17, side: THREE.BackSide});
+
+  const SKIN = 0xEDB78F, HAIR = 0x2a1a16, SHIRT = 0x2a2830;
+  const skin = toon(SKIN), hairM = toon(HAIR);
+  const add = (parent, geo, mat, {p = [0, 0, 0], s = [1, 1, 1], r = [0, 0, 0], o = 0} = {}) => {
+    const m = new THREE.Mesh(geo, mat); m.position.set(...p); m.scale.set(...s); m.rotation.set(...r);
+    if (o) { const l = new THREE.Mesh(geo, ink); l.scale.setScalar(1 + o); m.add(l); }
+    parent.add(m); return m;
+  };
+  const sph = (r, w = 48, h = 36) => new THREE.SphereGeometry(r, w, h);
+
+  // ---- body: neck, shoulders, black collared shirt
+  const body = new THREE.Group(); scene.add(body);
+  add(body, new THREE.CylinderGeometry(.27, .31, .7, 32), toon(0xE0A982), {p: [0, -1.2, 0]});
+  add(body, sph(1, 48, 32), toon(SHIRT), {p: [0, -2.25, -.05], s: [1.5, .95, .8], o: .03});
+  const collarM = toon(0x34313a);
+  for (const sx of [-1, 1]) {
+    add(body, new THREE.BoxGeometry(.44, .12, .3), collarM, {p: [sx * .3, -1.48, .5], r: [.35, 0, sx * -.62], o: .06});
+  }
+  add(body, new THREE.ConeGeometry(.3, .5, 3), toon(0xE0A982), {p: [0, -1.62, .55], r: [Math.PI + .25, 0, 0], s: [1, 1, .15]});
+  for (let i = 0; i < 3; i++) add(body, sph(.045, 12, 10), toon(0x15141a), {p: [0, -1.85 - i * .32, .88 - i * .02]});
+
+  // ---- head
+  const rig = new THREE.Group(); scene.add(rig);
+  add(rig, sph(1, 96, 72), skin, {s: [1.0, 1.04, .96], o: .028});
+  add(rig, sph(.62, 48, 36), skin, {p: [0, -.5, .28], s: [1, .78, .9]}); // soft jaw
+  for (const sx of [-1, 1]) {
+    add(rig, sph(.2, 24, 18), skin, {p: [sx * .99, -.02, -.02], s: [.5, 1.1, .8], o: .05});
+    add(rig, sph(.1, 16, 12), toon(0xD9966F), {p: [sx * 1.0, -.02, .06], s: [.35, .7, .5]});
+  }
+
+  // ---- hair: swept-up dark waves
+  const cap = add(rig, new THREE.SphereGeometry(1.07, 64, 40, 0, Math.PI * 2, 0, Math.PI * .56), hairM, {p: [0, .03, -.06], r: [-.62, 0, 0], o: .02});
+  const tufts = [
+    [-.55, 1.02, .2, .4, .27, .34, .5], [-.12, 1.14, .25, .44, .3, .36, .15], [.32, 1.12, .2, .44, .3, .36, -.3],
+    [.72, .92, .1, .36, .26, .32, -.8], [-.86, .8, .08, .32, .25, .3, .95], [.02, 1.2, -.2, .5, .3, .4, 0],
+    [-.4, 1.12, -.12, .42, .28, .36, .3], [.5, 1.08, -.12, .42, .28, .36, -.3], [.92, .6, -.1, .26, .3, .3, -.2],
+    [-.98, .52, -.05, .24, .3, .28, .2], [.56, .78, .74, .34, .2, .2, -.5], [-.1, .86, .84, .38, .19, .2, .12],
+    [-.62, .76, .66, .3, .19, .2, .55]
+  ];
+  for (const [x, y, z, sx, sy, sz, rz] of tufts) add(rig, sph(1, 24, 18), hairM, {p: [x, y, z], s: [sx, sy, sz], r: [0, 0, rz], o: .06});
+  for (const sx of [-1, 1]) add(rig, new THREE.CapsuleGeometry(.07, .28, 6, 12), hairM, {p: [sx * .96, .12, .3], r: [0, 0, sx * .12], o: .05});
+
+  // ---- eyes: big painted Ghibli eyes
+  const eyes = [], pupils = [];
+  for (const sx of [-1, 1]) {
+    const g = new THREE.Group(); g.position.set(sx * .37, .08, .86);
+    add(g, sph(.21, 40, 30), flat(0xfffaf2), {s: [1.05, .86, .5]});
+    const pg = new THREE.Group(); pg.position.z = .07; g.add(pg);
+    add(pg, sph(.145, 32, 24), toon(0x6a3c24), {s: [1, 1.08, .5]});
+    add(pg, sph(.082, 24, 18), flat(0x120c0a), {p: [0, 0, .035], s: [1, 1.05, .5]});
+    add(pg, sph(.038, 16, 12), flat(0xffffff), {p: [.05, .06, .06], s: [1, 1, .5]});
+    add(pg, sph(.02, 12, 10), flat(0xffffff), {p: [-.05, -.05, .06], s: [1, 1, .5]});
+    const lid = new THREE.Mesh(new THREE.TorusGeometry(.21, .02, 8, 28, Math.PI), flat(0x2b1b17));
+    lid.position.set(0, .02, .05); lid.scale.set(1.05, .9, 1); g.add(lid);
+    rig.add(g); eyes.push(g); pupils.push(pg);
+  }
+  // thick expressive brows
+  const brows = [];
+  for (const sx of [-1, 1]) {
+    const b = add(rig, new THREE.CapsuleGeometry(.05, .28, 8, 16), hairM, {p: [sx * .38, .43, .9]});
+    b.rotation.z = Math.PI / 2; b.userData.sx = sx; brows.push(b);
+  }
+  // gentle nose, blush, light stubble
+  add(rig, sph(.1, 20, 16), toon(0xD9966F), {p: [0, -.14, .97], s: [1, .8, .6]});
+  add(rig, new THREE.TorusGeometry(.055, .012, 6, 16, Math.PI), flat(0x9a5a3e), {p: [0, -.19, 1.0], r: [0, 0, Math.PI]});
+  const blush = flat(0xff7a7a, {transparent: true, opacity: .32});
+  for (const sx of [-1, 1]) { const c = add(rig, sph(.16, 24, 16), blush, {p: [sx * .6, -.17, .76], s: [1.1, .65, .2]}); c.lookAt(sx * 2, -.17, 2); }
+  add(rig, sph(.5, 32, 20), flat(0x2b1b17, {transparent: true, opacity: .05}), {p: [0, -.52, .74], s: [.9, .42, .3]});
+  add(rig, sph(.3, 24, 16), flat(0x2b1b17, {transparent: true, opacity: .07}), {p: [0, -.31, .94], s: [1.1, .22, .2]});
+
+  // mouth: wide smile + open mouth with teeth and tongue
+  const smile = add(rig, new THREE.TorusGeometry(.25, .03, 12, 40, Math.PI), flat(0x6e2f29), {p: [0, -.28, .93], r: [0, 0, Math.PI]});
+  const open = add(rig, sph(.5, 40, 30), flat(0x4a1713), {p: [0, -.4, .86]});
+  const teeth = add(rig, sph(.5, 24, 16), flat(0xfffaf2), {});
+  const tongue = add(rig, sph(.5, 24, 18), flat(0xe8737c), {});
+
+  // thinking orbiters + listening ripples
+  const orb = new THREE.Group(); scene.add(orb);
+  const orbs = [0xFFC83D, 0x14B8A6, 0xFF6B4A].map(c => add(orb, sph(.09, 20, 14), toon(c)));
+  const rings = [0, 1].map(() => { const m = new THREE.Mesh(new THREE.TorusGeometry(1.5, .014, 8, 96), new THREE.MeshBasicMaterial({color: 0x14B8A6, transparent: true, opacity: 0})); scene.add(m); return m; });
+
+  const MOOD = {idle: 0x8fe3d8, listening: 0x1FBFAE, thinking: 0xFFC83D, speaking: 0xFF9A6B};
+  const tgt = new THREE.Color(), lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  let nx = 0, ny = 0, rx = 0, ry = 0, rz = 0, mo = 0, orbS = 0, blink = 0, nextBlink = 2, W = 0, H = 0;
+  addEventListener('pointermove', e => {
+    const r = box.getBoundingClientRect();
+    nx = clamp((e.clientX - (r.left + r.width / 2)) / 420, -1, 1); ny = clamp((e.clientY - (r.top + r.height / 2)) / 420, -1, 1);
+  });
+  const clock = new THREE.Clock();
+  (function frame(){
+    if (document.body.dataset.mode !== 'rag'){ requestAnimationFrame(frame); return; }
+    const t = clock.getElapsedTime();
+    const w = box.clientWidth, h = box.clientHeight;
+    if (w && h && (w !== W || h !== H)){ W = w; H = h; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+    const m = S.mood;
+    rig.position.y = Math.sin(t * 1.7) * .04;
+    body.position.y = Math.sin(t * 1.7 + .4) * .02;
+    let lx = nx, ly = ny;
+    if (m === 'thinking'){ lx = Math.cos(t * 1.6) * .6; ly = -.45 + Math.sin(t * 1.6) * .2; }
+    ry = lerp(ry, lx * .42, .08); rx = lerp(rx, ly * .22, .08);
+    rz = lerp(rz, m === 'thinking' ? .1 : m === 'listening' ? -.05 : 0, .06);
+    rig.rotation.set(rx, ry, rz); body.rotation.y = ry * .25;
+    rig.scale.setScalar(lerp(rig.scale.x, m === 'listening' ? 1 + S.level * .04 : (m === 'speaking' && S.talking ? 1 + S.pulse * .02 : 1), .25));
+    tgt.setHex(MOOD[m]); rim.color.lerp(tgt, .07);
+    // blink
+    if (t > nextBlink){ blink = 1; nextBlink = t + 2.5 + Math.random() * 3; }
+    blink = Math.max(0, blink - .16); const bl = blink > 0 ? Math.abs(Math.sin(blink * Math.PI)) : 0;
+    const eyeS = m === 'listening' ? 1.08 : 1;
+    eyes.forEach(g => g.scale.set(eyeS, eyeS * (1 - bl * .92), 1));
+    const px = lx * .06, py = -ly * .05 + (m === 'thinking' ? .02 : 0);
+    pupils.forEach(p => p.position.set(lerp(p.position.x, px, .2), lerp(p.position.y, py, .2), .07));
+    // brows
+    brows.forEach(b => {
+      const sx = b.userData.sx; let y = .43, r = 0;
+      if (m === 'thinking'){ y = sx > 0 ? .52 : .44; r = sx > 0 ? .25 : 0; } else if (m === 'listening'){ y = .5; } else if (m === 'speaking'){ y = .46 + Math.sin(t * 6) * .01; }
+      b.position.y = lerp(b.position.y, y, .12); b.rotation.set(0, 0, Math.PI / 2 + (sx > 0 ? -r : 0) + sx * .06);
+    });
+    // mouth
+    S.pulse *= .9;
+    let target = 0;
+    if (m === 'speaking' && S.talking) target = clamp(.28 + .3 * Math.abs(Math.sin(t * 13)) + .5 * S.pulse, 0, 1);
+    else if (m === 'listening') target = .08 + S.level * .5;
+    else if (m === 'thinking') target = .04;
+    mo = lerp(mo, target, .3);
+    const oh = Math.max(.001, mo * .2), ow = .22 - mo * .03, oy = -.34 - oh * .4;
+    open.scale.set(ow * 1.6, oh * 1.9, .2); open.position.set(0, oy, .875); open.visible = mo > .03;
+    teeth.visible = mo > .12; teeth.scale.set(ow * 1.45, Math.min(oh * .55, .05), .12); teeth.position.set(0, oy + oh * .62, .9);
+    tongue.visible = mo > .25; tongue.scale.set(ow * 1.0, oh * .8, .12); tongue.position.set(0, oy - oh * .55, .87);
+    smile.visible = mo < .12; smile.scale.setScalar(Math.max(.01, 1 - clamp(mo * 8, 0, 1)));
+    smile.position.y = lerp(smile.position.y, m === 'thinking' ? -.33 : -.28, .1);
+    // orbiters + ripples
+    orbS = lerp(orbS, m === 'thinking' ? 1 : 0, .1);
+    orb.visible = orbS > .02; orbs.forEach((o, i) => { const a = t * 2.2 + i * 2.094; o.position.set(Math.cos(a) * 1.7, Math.sin(a * .9) * .5 + .3, Math.sin(a) * 1.7); o.scale.setScalar(orbS); });
+    rings.forEach((r, i) => { const k = ((t * .6 + i * .5) % 1), on = m === 'listening'; r.material.opacity = on ? (1 - k) * .5 : 0; r.scale.setScalar(.9 + k * .6); r.rotation.x = Math.PI / 2 - .35; r.position.y = .2; r.visible = on; });
+    renderer.render(scene, cam);
+    requestAnimationFrame(frame);
+  })();
+}
+initFace();
+
 </script>
 </body>
 </html>

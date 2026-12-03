@@ -74,11 +74,12 @@ export default async function handler(req, res) {
   if (!text) return res.status(400).json({ error: 'Empty message' });
   const history = Array.isArray(req.body?.history) ? req.body.history.slice(-6) : [];
   const q = text.toLowerCase(), timings = {};
+  const rag = req.body?.mode === 'rag';
   try {
-    if (/\b(my documents|my files)\b/.test(q)) {
-      const question = text.replace(/(search|ask) my (documents|files)/ig, '').replace(/^[\s,.:?-]+|[\s,.:?-]+$/g, '');
+    if (rag || /\b(my documents|my files)\b/.test(q)) {
+      const question = rag ? text : text.replace(/(search|ask) my (documents|files)/ig, '').replace(/^[\s,.:?-]+|[\s,.:?-]+$/g, '');
       if (!question) return res.json({ reply: 'What would you like to know from your documents?', route: 'documents', sources: [], timings });
-      let t = Date.now(); const sources = search(question); timings.retrieve = Date.now() - t;
+      let t = Date.now(); const sources = search(question, rag ? 4 : 3); timings.retrieve = Date.now() - t;
       if (!sources.length) return res.json({ reply: "I couldn't find anything relevant in the documents.", route: 'documents', sources, timings });
       t = Date.now();
       const reply = await groq([

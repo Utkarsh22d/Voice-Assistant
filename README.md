@@ -2,6 +2,10 @@
 
 **Live demo: https://voice-assistant-ui-six.vercel.app**
 
+Two modes, switched by the buttons at the top: **Chat** (everyday conversation, emoji avatar, British female voice) and **RAG** (answers only from your documents with sources shown, face avatar, British male voice).
+
+**Adding documents:** put `.md` or `.txt` files in `documents/` and push. Vercel rebuilds the search index automatically on every deploy.
+
 Chat and voice UI with a 3D avatar, a hands-free Live voice mode and document Q&A. gpt-oss-120b runs on Groq (free tier). The original Python version is in `python-assistant/`.
 
 ## Files

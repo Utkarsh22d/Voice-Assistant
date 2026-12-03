@@ -1,1 +1,1 @@
-{"functions":{"api/chat.js":{"maxDuration":30,"includeFiles":"data/**"}}}
+{"buildCommand":"node scripts/build-index.js","functions":{"api/chat.js":{"maxDuration":30,"includeFiles":"data/**"}}}
