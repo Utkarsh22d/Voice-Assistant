@@ -3,7 +3,8 @@ import path from 'node:path';
 
 const MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
 const STOP = new Set('the and for are with that this from what how does about you your can not was were has have into than then them who which when why its our'.split(' '));
-const tok = s => (s.toLowerCase().match(/[a-z0-9]+/g) || []).filter(w => w.length > 2 && !STOP.has(w));
+const stem = w => w.length > 4 ? w.replace(/(ing|ed|es|s)$/, '') : w;
+const tok = s => (s.toLowerCase().match(/[a-z0-9]+/g) || []).filter(w => w.length > 2 && !STOP.has(w)).map(stem);
 
 let DOCS = null;
 function docs() {
@@ -31,6 +32,17 @@ function search(q, k = 3) {
   }).filter(x => x.score > 0).sort((a, b) => b.score - a.score).slice(0, k);
   const max = scored[0]?.score || 1;
   return scored.map(s => ({ ...s, score: +(s.score / max).toFixed(2) }));
+}
+
+// Rebuild each file's full text from its overlapping chunks (used when the whole library is small).
+const OVERLAP = 50, WHOLE_LIMIT = 14000;
+function wholeFiles() {
+  const by = {};
+  for (const c of docs()) (by[c.file] ||= []).push(c);
+  return Object.entries(by).map(([file, cs]) => {
+    cs.sort((a, b) => +a.id.split('-').pop() - +b.id.split('-').pop());
+    return { file, text: cs.map((c, i) => i ? c.text.slice(OVERLAP) : c.text).join('') };
+  });
 }
 
 async function groq(messages, max) {
@@ -79,13 +91,24 @@ export default async function handler(req, res) {
     if (rag || /\b(my documents|my files)\b/.test(q)) {
       const question = rag ? text : text.replace(/(search|ask) my (documents|files)/ig, '').replace(/^[\s,.:?-]+|[\s,.:?-]+$/g, '');
       if (!question) return res.json({ reply: 'What would you like to know from your documents?', route: 'documents', sources: [], timings });
-      let t = Date.now(); const sources = search(question, rag ? 4 : 3); timings.retrieve = Date.now() - t;
-      if (!sources.length) return res.json({ reply: "I couldn't find anything relevant in the documents.", route: 'documents', sources, timings });
+      let t = Date.now();
+      const whole = wholeFiles(), size = whole.reduce((n, f) => n + f.text.length, 0);
+      let sources = search(question, rag ? 4 : 3), context;
+      if (rag && size <= WHOLE_LIMIT) {
+        // Small library: give the model every document so vague questions ("who is the candidate?") still work.
+        context = whole.map(f => `# File: ${f.file}\n${f.text}`).join('\n\n=====\n\n');
+        const used = new Set(sources.map(x => x.file));
+        for (const f of whole) if (!used.has(f.file)) sources.push({ file: f.file, text: f.text.slice(0, 300), score: 0.1 });
+      } else {
+        context = sources.map(x => `# File: ${x.file}\n${x.text}`).join('\n\n---\n\n');
+      }
+      timings.retrieve = Date.now() - t;
+      if (!context.trim()) return res.json({ reply: "I couldn't find anything relevant in the documents.", route: 'documents', sources: [], timings });
       t = Date.now();
       const reply = await groq([
-        { role: 'system', content: `You answer using ONLY the context below. If the answer isn't in it, say you don't have that information in the documents. Keep it concise.\n\nContext:\n${sources.map(s => s.text).join('\n\n---\n\n')}` },
+        { role: 'system', content: `You answer questions using ONLY the documents below. The documents describe one person (the candidate): questions about "the candidate", "he", "his" or "the person" refer to them. If the answer truly is not in the documents, say you don't have that information in the documents. Be concise and conversational, since answers are read aloud.\n\nDocuments:\n${context}` },
         { role: 'user', content: question },
-      ], 200);
+      ], 250);
       timings.llm = Date.now() - t;
       return res.json({ reply, route: 'documents', sources, timings });
     }
