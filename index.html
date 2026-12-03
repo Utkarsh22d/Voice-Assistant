@@ -328,22 +328,48 @@ $('#voicesel').addEventListener('change', e => {
 if ('speechSynthesis' in window){ speechSynthesis.addEventListener('voiceschanged', fillVoices); }
 fillVoices();
 
+let speakId = 0, voicesReady = null;
+const stopSpeaking = () => { speakId++; if ('speechSynthesis' in window) speechSynthesis.cancel(); };
+const ensureVoices = () => {
+  if (!('speechSynthesis' in window) || speechSynthesis.getVoices().length) return Promise.resolve();
+  return voicesReady ||= new Promise(res => { speechSynthesis.addEventListener('voiceschanged', () => res(), {once: true}); setTimeout(res, 1500); });
+};
+const cleanSpeech = t => t.replace(/```[\s\S]*?```/g, ' ').replace(/https?:\/\/\S+/g, ' link ').replace(/[*_#`>~|\[\]]/g, '').replace(/\s+/g, ' ').trim();
+function speechChunks(t){
+  const parts = t.match(/[^.!?\n]+[.!?]*\s*/g) || [t], out = []; let cur = '';
+  for (const p of parts){ if (cur && (cur + p).length > 170){ out.push(cur); cur = p; } else cur += p; }
+  if (cur) out.push(cur);
+  return out.map(x => x.trim()).filter(Boolean);
+}
+// Speaks in short sentence chunks: Chrome silently stops long utterances, and a speak() right after cancel() can be dropped.
 function speak(text){
   if (!('speechSynthesis' in window)) return Promise.resolve();
+  const id = ++speakId, parts = speechChunks(cleanSpeech(text));
   speechSynthesis.cancel();
-  return new Promise(res => {
-    const u = new SpeechSynthesisUtterance(text);
-    u.voice = pickVoice(); u.lang = 'en-GB'; u.rate = 1; u.pitch = mode === 'rag' ? .92 : 1.05;
-    u.onboundary = () => { S.pulse = 1; };
-    u.onend = u.onerror = () => { S.talking = false; res(); };
-    S.talking = true; speechSynthesis.speak(u);
+  if (!parts.length) return Promise.resolve();
+  return new Promise(async res => {
+    await ensureVoices(); await new Promise(r => setTimeout(r, 90));
+    if (id !== speakId) return res();
+    const voice = pickVoice(); let i = 0; S.talking = true;
+    const next = () => {
+      if (id !== speakId) return res();
+      if (i >= parts.length){ S.talking = false; return res(); }
+      const u = new SpeechSynthesisUtterance(parts[i++]);
+      if (voice) u.voice = voice;
+      u.lang = voice?.lang || 'en-GB'; u.rate = 1; u.pitch = mode === 'rag' ? .92 : 1.05;
+      u.onboundary = () => { S.pulse = 1; };
+      u.onend = next;
+      u.onerror = e => { if (e.error === 'canceled' || e.error === 'interrupted'){ if (id === speakId) S.talking = false; res(); } else next(); };
+      speechSynthesis.speak(u);
+    };
+    next();
   });
 }
 
 async function send(text, opts = {}){
   text = text.trim(); if (!text) return;
   if (busy){ notice('Still working on your last message.'); return; }
-  busy = true; input.value = ''; grow(); speechSynthesis.cancel(); S.talking = false;
+  busy = true; input.value = ''; grow(); stopSpeaking(); S.talking = false;
   addMsg('user', text); setMood('thinking');
   const t0 = performance.now();
   let d = mode === 'rag' ? null : localCommand(text), wait = null;
@@ -414,20 +440,31 @@ function setListening(on){
   if (on){ setMood('listening'); startWave(); } else { stopWave(); if (S.mood === 'listening') setMood('idle'); }
 }
 
+const SRClass = () => window.SpeechRecognition || window.webkitSpeechRecognition;
+const lastHeard = e => { const r = e.results[e.results.length - 1]; return {text: (r[0].transcript || '').trim(), final: r.isFinal}; };
+const MIC_ERR = {
+  'not-allowed': 'Microphone blocked. Allow access in the address bar, then try again.',
+  'service-not-allowed': 'Voice input is blocked in this view. Open the site in Chrome and try again.',
+  'audio-capture': 'No microphone found. Check that one is connected.',
+  'network': 'Voice recognition needs an internet connection.',
+  'no-speech': "I didn't hear anything. Try again a bit closer to the mic."
+};
 function toggleMic(){
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const SR = SRClass();
   if (!SR){ notice('Voice input works in Chrome and Edge. You can still type.'); return; }
   if (listening){ rec.stop(); return; }
-  speechSynthesis.cancel(); S.talking = false;
-  rec = new SR(); rec.lang = 'en-IN'; rec.interimResults = true;
+  stopSpeaking(); S.talking = false;
+  let heard = '', sent = false;
+  rec = new SR(); rec.lang = 'en-IN'; rec.interimResults = true; rec.maxAlternatives = 1;
   rec.onstart = () => setListening(true);
   rec.onresult = e => {
-    const t = [...e.results].map(r => r[0].transcript).join('');
-    if (e.results[e.results.length - 1].isFinal) send(t); else { input.value = t; grow(); }
+    const {text, final} = lastHeard(e); heard = text;
+    if (final && text){ sent = true; send(text); } else { input.value = text; grow(); }
   };
-  rec.onerror = e => notice(e.error === 'not-allowed' ? 'Microphone blocked. Allow access in the address bar, then try again.' : 'Could not hear that. Press Speak and try again.');
-  rec.onend = () => setListening(false);
-  rec.start();
+  rec.onerror = e => { if (e.error !== 'aborted' && MIC_ERR[e.error]) notice(MIC_ERR[e.error]); };
+  // If the browser stops before marking the words final (common on phones), still use what it heard.
+  rec.onend = () => { setListening(false); if (!sent && heard.length > 1) send(heard); };
+  try { rec.start(); } catch { notice('Could not start the microphone. Try again.'); }
 }
 
 /* ---------- Live voice mode: hands-free conversation loop ---------- */
@@ -435,24 +472,26 @@ function liveCaption(text, who){
   if (who === 'you'){ $('#liveyou').textContent = text ? '“' + text + '”' : ''; $('#livevox').textContent = ''; }
   else $('#livevox').textContent = text;
 }
+let liveFails = 0;
 function liveListen(){
   if (!live || liveMuted || liveBusy) return;
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  let finalText = '';
-  lrec = new SR(); lrec.lang = 'en-IN'; lrec.interimResults = true;
+  const SR = SRClass();
+  let heard = '', fatal = false;
+  lrec = new SR(); lrec.lang = 'en-IN'; lrec.interimResults = true; lrec.maxAlternatives = 1;
   lrec.onstart = () => { if (live){ setMood('listening'); } };
   lrec.onresult = e => {
-    const t = [...e.results].map(r => r[0].transcript).join('');
-    liveCaption(t, 'you');
-    if (e.results[e.results.length - 1].isFinal) finalText = t;
+    const {text} = lastHeard(e); heard = text; liveFails = 0;
+    liveCaption(text, 'you');
   };
   lrec.onerror = e => {
-    if (e.error === 'not-allowed' || e.error === 'service-not-allowed'){ endLive(); notice('Microphone blocked. Allow access in the address bar, then try Live again.'); }
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed'){ fatal = true; endLive(); notice(MIC_ERR[e.error]); }
+    else if (e.error === 'network' || e.error === 'audio-capture'){ fatal = true; endLive(); notice(MIC_ERR[e.error]); }
   };
   lrec.onend = () => {
-    if (!live) return;
+    if (!live || fatal) return;
     if (S.mood === 'listening') setMood('idle');
-    if (finalText.trim()) liveSend(finalText); else setTimeout(liveListen, 350);
+    if (heard.trim().length > 1) liveSend(heard);
+    else setTimeout(liveListen, Math.min(350 + liveFails++ * 150, 1500));
   };
   try { lrec.start(); } catch { setTimeout(liveListen, 600); }
 }
@@ -465,7 +504,7 @@ async function liveSend(text){
 function startLive(){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR){ notice('Live voice works in Chrome and Edge. You can still type.'); return; }
-  speechSynthesis.cancel(); S.talking = false;
+  stopSpeaking(); S.talking = false;
   live = true; liveMuted = false; liveBusy = false;
   $('#lvmute').setAttribute('aria-pressed', 'false'); $('#lvmute span').textContent = 'Mute';
   document.body.classList.add('live'); $('#live').setAttribute('aria-hidden', 'false');
@@ -478,7 +517,7 @@ function endLive(){
   if (!live) return;
   live = false; liveMuted = false; liveBusy = false; clearInterval(liveTick); S.level = 0;
   try { lrec?.abort(); } catch {}
-  speechSynthesis.cancel(); S.talking = false;
+  stopSpeaking(); S.talking = false;
   document.body.classList.remove('live'); $('#live').setAttribute('aria-hidden', 'true');
   setMood('idle');
 }
@@ -490,7 +529,7 @@ $('#lvmute').addEventListener('click', () => {
   if (liveMuted){ try { lrec?.abort(); } catch {} if (S.mood === 'listening') setMood('idle'); liveStatus(); }
   else { liveStatus(); if (!liveBusy && !S.talking) liveListen(); }
 });
-$('#tap').addEventListener('click', () => { if (S.talking || speechSynthesis.speaking) speechSynthesis.cancel(); });
+$('#tap').addEventListener('click', () => { if (S.talking || speechSynthesis.speaking) stopSpeaking(); });
 addEventListener('keydown', e => { if (e.key === 'Escape') endLive(); });
 
 $('#composer').addEventListener('submit', e => { e.preventDefault(); send(input.value); });
@@ -498,7 +537,7 @@ input.addEventListener('input', grow);
 input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); send(input.value); } });
 mic.addEventListener('click', toggleMic);
 $('#newchat').addEventListener('click', () => {
-  speechSynthesis.cancel(); S.talking = false; col.textContent = ''; hist = []; busy = false; setMood('idle');
+  stopSpeaking(); S.talking = false; col.textContent = ''; hist = []; busy = false; setMood('idle');
   document.body.classList.remove('chatting'); $('#newchat').hidden = true; input.focus();
 });
 const hr = new Date().getHours();
@@ -513,7 +552,7 @@ function setMode(m, user){
   $('#m-chat').setAttribute('aria-selected', m === 'chat'); $('#m-rag').setAttribute('aria-selected', m === 'rag');
   const c = COPY[m]; $('#greet').textContent = c.greet; $('#heropt').textContent = c.hero; input.placeholder = c.ph; $('#fine').textContent = c.fine;
   if (user){ try { localStorage.setItem('vox.mode', m); } catch {} }
-  speechSynthesis.cancel(); S.talking = false; S.expr = 'idle'; fillVoices();
+  stopSpeaking(); S.talking = false; S.expr = 'idle'; fillVoices();
   if (user && col.children.length) notice(m === 'rag' ? 'RAG mode: answers come from your documents.' : 'Chat mode: everyday conversation.');
 }
 $('#m-chat').addEventListener('click', () => setMode('chat', true));
