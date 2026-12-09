@@ -32,3 +32,5 @@ The site must be opened over that https link for the microphone to work. Use Chr
 ## Limits
 - Each visitor gets 20 requests per minute.
 - Document search is keyword based (BM25), not embedding based, so it fits in a serverless function.
+
+Auto-deploys: pushes to main are built and published by Vercel.
