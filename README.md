@@ -44,6 +44,10 @@ Open the site over that https link so the microphone works. Use Chrome or Edge f
 
 ## Limits
 
-- Each visitor gets 20 requests per minute (kept in server memory, so it resets on restart).
+- Each visitor gets 20 requests per minute and 150 per day. Only requests from the site's own pages are accepted. The counts are shared across all server copies if a Redis store is connected (see below); otherwise each copy counts on its own, which is only best effort.
 - Document search is keyword based (BM25), not embedding based, so it fits in a serverless function. While the library is small, the whole library is sent to the AI instead.
 - Documents in this repository are visible to anyone who can see the repo, and the live site answers questions about them. Do not add private material.
+
+## Protect the Groq quota (recommended, 2 minutes)
+
+In the Vercel project open **Storage**, add **Upstash Redis** (free plan) and connect it to this project. Vercel adds the `KV_REST_API_URL` and `KV_REST_API_TOKEN` variables for you; redeploy once. The limiter uses them automatically.

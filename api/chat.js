@@ -66,6 +66,7 @@ async function groq(messages, max) {
   if (!r.ok) {
     let detail = '';
     try { detail = (await r.json()).error?.message || ''; } catch {}
+    if (r.status === 429) { const e = new Error('busy'); e.busy = true; throw e; }
     throw new Error(`Groq returned ${r.status}${detail ? ': ' + detail.slice(0, 140) : ''}`);
   }
   const out = (await r.json()).choices?.[0]?.message?.content;
@@ -82,17 +83,48 @@ async function wiki(q) {
   return ((await r.json()).extract || '').split(/(?<=[.!?])\s+/).slice(0, 2).join(' ');
 }
 
-const hits = new Map();
-const limited = ip => {
-  const now = Date.now(), a = (hits.get(ip) || []).filter(t => now - t < 60000);
-  a.push(now); hits.set(ip, a);
-  return a.length > 20;
+// Rate limiting. With a shared Redis (Upstash, free via Vercel Marketplace) the counts are
+// shared by every copy of the function and survive restarts. Without it, each copy counts
+// on its own in memory (best effort only).
+const REDIS_URL = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
+const REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
+const PER_MIN = 20, PER_DAY = 150;
+const mem = new Map();
+const memCount = (key, ttl) => {
+  const now = Date.now(), e = mem.get(key);
+  if (!e || e.exp < now) { mem.set(key, { n: 1, exp: now + ttl * 1000 }); if (mem.size > 5000) for (const [k, v] of mem) if (v.exp < now) mem.delete(k); return 1; }
+  return ++e.n;
 };
+async function counts(ip) {
+  const now = Date.now(), m = `rl:m:${ip}:${Math.floor(now / 60000)}`, d = `rl:d:${ip}:${Math.floor(now / 86400000)}`;
+  if (REDIS_URL && REDIS_TOKEN) {
+    try {
+      const r = await fetch(`${REDIS_URL}/pipeline`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${REDIS_TOKEN}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify([['INCR', m], ['EXPIRE', m, 90], ['INCR', d], ['EXPIRE', d, 90000]]),
+        signal: AbortSignal.timeout(1500),
+      });
+      if (r.ok) { const o = await r.json(); return { min: o[0].result, day: o[2].result }; }
+    } catch (e) { console.error('redis limiter failed, using memory:', e.message); }
+  }
+  return { min: memCount(m, 90), day: memCount(d, 90000) };
+}
+// Only accept calls that come from this site's own pages. Scripts can fake headers, so this
+// stops casual abuse, not a determined attacker; the shared limits above do the real work.
+function sameSite(req) {
+  const host = String(req.headers.host || '').toLowerCase();
+  const from = String(req.headers.origin || req.headers.referer || '');
+  try { return !!host && new URL(from).host.toLowerCase() === host; } catch { return false; }
+}
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
-  const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'x';
-  if (limited(ip)) return res.status(429).json({ error: 'Too many requests. Wait a minute and try again.' });
+  if (!sameSite(req)) return res.status(403).json({ error: 'Please use Vox from its website.' });
+  const ip = String(req.headers['x-vercel-forwarded-for'] || req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'x';
+  const c = await counts(ip);
+  if (c.min > PER_MIN) return res.status(429).json({ error: 'Too many requests. Wait a minute and try again.' });
+  if (c.day > PER_DAY) return res.status(429).json({ error: 'Daily limit reached for this visitor. Please come back tomorrow.' });
   const text = String(req.body?.message || '').trim().slice(0, 500);
   if (!text) return res.status(400).json({ error: 'Empty message' });
   const history = Array.isArray(req.body?.history) ? req.body.history.slice(-6) : [];
@@ -137,6 +169,7 @@ export default async function handler(req, res) {
     return res.json({ reply, route: 'ai', sources: [], timings });
   } catch (e) {
     console.error('chat error:', e.message);
+    if (e.busy) return res.status(503).json({ error: 'Vox is busy right now. Please try again in a minute.' });
     return res.status(500).json({ error: e.message });
   }
 }
