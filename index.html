@@ -443,7 +443,7 @@ async function send(text, opts = {}){
   setMood('speaking'); S.talking = true;
   const {p, body} = addMsg('bot', '');
   await typeOut(p, d.reply); addActions(body, d); down();
-  if (mode !== 'rag') hist.push({role: 'user', content: text}, {role: 'assistant', content: d.reply});
+  if (mode !== 'rag') hist.push({role: 'user', content: text}, {role: 'assistant', content: d.reply, sig: d.sig});
   if (d.open) window.open(d.open, '_blank');
   busy = false;
   if (sp) await sp; else S.talking = false;

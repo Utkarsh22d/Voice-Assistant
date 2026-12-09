@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 
 const MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
 const STOP = new Set('the and for are with that this from what how does about you your can not was were has have into than then them who which when why its our'.split(' '));
@@ -72,6 +73,17 @@ async function groq(messages, max) {
   const out = (await r.json()).choices?.[0]?.message?.content;
   return (out || '').trim() || "Sorry, I couldn't come up with an answer. Try asking again.";
 }
+
+// Chat history comes from the browser, so a visitor could invent earlier "assistant" turns to
+// talk the model out of its rules. Every real reply is signed here; replies without a valid
+// signature are dropped from the history before it reaches the model.
+const sign = text => crypto.createHmac('sha256', process.env.GROQ_API_KEY || 'dev-only').update(String(text)).digest('hex').slice(0, 32);
+const verified = m => {
+  const a = Buffer.from(sign(m.content)), b = Buffer.from(String(m.sig || ''));
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+};
+const cleanHistory = h => h.slice(-6).filter(m => m && typeof m.content === 'string' && (m.role === 'user' || (m.role === 'assistant' && verified(m))))
+  .map(m => ({ role: m.role, content: m.content.slice(0, m.role === 'user' ? 500 : 600) }));
 
 // Rate limiting. With a shared Redis (Upstash, free via Vercel Marketplace) the counts are
 // shared by every copy of the function and survive restarts. Without it, each copy counts
@@ -148,11 +160,11 @@ export default async function handler(req, res) {
     const t = Date.now();
     const reply = await groq([
       { role: 'system', content: `You are Vox, a helpful, friendly voice assistant.\n\n${RULES}` },
-      ...history.filter(m => m && ['user', 'assistant'].includes(m.role)).map(m => ({ role: m.role, content: String(m.content).slice(0, 600) })),
+      ...cleanHistory(history),
       { role: 'user', content: text },
     ], 150);
     timings.llm = Date.now() - t;
-    return res.json({ reply, route: 'ai', sources: [], timings });
+    return res.json({ reply, route: 'ai', sources: [], timings, sig: sign(reply) });
   } catch (e) {
     console.error('chat error:', e.message);
     if (e.busy) return res.status(503).json({ error: 'Vox is busy right now. Please try again in a minute.' });
