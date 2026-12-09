@@ -103,7 +103,8 @@ function detailsPanel(answer) {
   const timings = answer.timings || {};
   const facts = [
     ROUTE_NAME[answer.route],
-    timings.retrieve != null && `Search ${timings.retrieve} ms`,
+    timings.retrieve != null &&
+      `${timings.engine === 'semantic' ? 'Semantic search' : 'Search'} ${timings.retrieve} ms`,
     timings.llm != null && `Model ${timings.llm} ms`,
     answer.ms && `Total ${(answer.ms / 1000).toFixed(1)} s`,
   ].filter(Boolean);

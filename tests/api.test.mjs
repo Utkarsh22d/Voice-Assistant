@@ -2,10 +2,28 @@
 // Covers: routing, prompts, signed history, the same-site check, rate limits and error handling.
 // Run with: npm test
 process.env.GROQ_API_KEY = 'test-key';
+process.env.UPSTASH_VECTOR_REST_URL = 'https://vector.test';
+process.env.UPSTASH_VECTOR_REST_TOKEN = 'vector-token';
 let groqMode = 'ok',
   lastMessages = null;
 const realFetch = globalThis.fetch;
+let vectorMode = 'off';
+let lastVectorQuery = null;
 globalThis.fetch = async (u, o) => {
+  if (String(u).includes('vector.test')) {
+    if (vectorMode === 'off') return { ok: false, status: 500, json: async () => ({}) };
+    lastVectorQuery = JSON.parse(o.body);
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        result: [
+          { id: 'a-0', score: 0.82, metadata: { file: 'resume.md', text: 'Worked at Keywords Studios on Nova Act.' } },
+          { id: 'b-0', score: 0.1, metadata: { file: 'junk.md', text: 'Unrelated.' } },
+        ],
+      }),
+    };
+  }
   if (String(u).includes('groq.com')) {
     if (groqMode === '429') return { ok: false, status: 429, json: async () => ({}) };
     if (groqMode === '500') return { ok: false, status: 500, json: async () => ({ error: { message: 'boom' } }) };
@@ -124,5 +142,23 @@ groqMode = 'ok';
 let codes = [];
 for (let i = 0; i < 22; i++) codes.push((await call({ message: 'hi' }, { ip: '9.9.9.9' })).code);
 ok('21st request in a minute -> 429', codes.slice(0, 20).every(c => c === 200) && codes[20] === 429, codes.join(','));
+// ---- semantic search through the (fake) vector database ----
+r = await call({ message: 'what is her work history', mode: 'rag' });
+ok(
+  'vector database failing -> keyword search used',
+  r.timings.engine === 'keyword' && r.sources.length >= 1,
+  JSON.stringify(r.timings),
+);
+vectorMode = 'on';
+r = await call({ message: 'what is her work history', mode: 'rag' });
+ok(
+  'semantic search used when connected, weak matches dropped',
+  r.timings.engine === 'semantic' && r.sources[0].file === 'resume.md' && !r.sources.some(s => s.file === 'junk.md'),
+  JSON.stringify(r.sources),
+);
+ok(
+  'question sent as text with topK',
+  lastVectorQuery.data === 'what is her work history' && lastVectorQuery.topK === 4,
+);
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

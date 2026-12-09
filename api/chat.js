@@ -8,6 +8,7 @@
 //   "documents" - look through your files for relevant passages, then ask the AI to answer using only those.
 //   "ai"        - ordinary chat with the AI, no documents involved.
 import { search, wholeFiles, WHOLE_LIMIT } from '../lib/search.js';
+import { vectorSearch } from '../lib/vector.js';
 import { groq, sign, cleanHistory, BusyError, RULES } from '../lib/llm.js';
 import { guard } from '../lib/guard.js';
 
@@ -25,7 +26,11 @@ async function answerFromDocuments(question, rag) {
   const timings = {}; // how long each step took (shown in the page's Details panel)
   let t = Date.now();
   const { files, size } = wholeFiles();
-  const sources = search(question, rag ? 4 : 3); // the best-matching passages
+  // The best-matching passages: by meaning if a vector database is connected, otherwise (or if it fails) by keywords.
+  const wanted = rag ? 4 : 3;
+  let sources = await vectorSearch(question, wanted);
+  timings.engine = sources?.length ? 'semantic' : 'keyword';
+  if (!sources?.length) sources = search(question, wanted);
   let context;
   if (rag && size <= WHOLE_LIMIT) {
     context = files.map(f => `# File: ${f.file}\n${f.text}`).join('\n\n=====\n\n');

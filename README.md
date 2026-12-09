@@ -47,6 +47,7 @@ Browser (index.html + assets/)                         Vercel serverless functio
 | `api/chat.js`                | The server function that answers questions                                                      |
 | `lib/guard.js`               | Same-site check and per-visitor rate limits                                                     |
 | `lib/llm.js`                 | Vox's rules, the Groq call, signed chat history                                                 |
+| `lib/vector.js`              | Optional semantic search through Upstash Vector                                                 |
 | `lib/search.js`              | Document search                                                                                 |
 | `documents/`                 | Your source files (`.md` or `.txt`)                                                             |
 | `scripts/build-index.js`     | Build step: copies the site to `public/`, indexes `documents/`                                  |
@@ -74,6 +75,10 @@ To get shared rate limiting, open **Storage** in your Vercel project, add **Upst
 ### Add your own documents
 
 Put `.md` or `.txt` files in `documents/` (convert PDFs to text first), commit and push. The build re-indexes them automatically. Anything in `documents/` is visible to anyone who can see the repository and to anyone who asks the live site, so never add private material.
+
+### Optional: semantic search (vector database)
+
+By default Vox finds passages by keywords. To search by meaning instead, create an **Upstash Vector** index in Vercel Storage (choose an index with a built-in embedding model such as `mixedbread-ai/mxbai-embed-large-v1`) and connect it to the project. Vercel adds `UPSTASH_VECTOR_REST_URL` and `UPSTASH_VECTOR_REST_TOKEN`; redeploy once. The build then uploads your document chunks to the index, and questions are matched by meaning. If the database is missing or slow, Vox quietly falls back to keyword search.
 
 ## Development
 
