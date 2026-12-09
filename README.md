@@ -68,9 +68,9 @@ Every code file begins with a plain-English comment explaining its job.
 | --------------------------------------------------------------------- | ----------- | -------------------------------------------------- |
 | `GROQ_API_KEY`                                                        | yes         | Groq API key                                       |
 | `GROQ_MODEL`                                                          | no          | Model name (default `openai/gpt-oss-120b`)         |
-| `UPSTASH_REDIS_REST_URL` / `_TOKEN` (or `KV_REST_API_URL` / `_TOKEN`) | recommended | Shared rate-limit counters across server instances |
+| `UPSTASH_REDIS_REST_URL` / `_TOKEN` (or `KV_REST_API_URL` / `_TOKEN`, or `REDIS_URL`) | recommended | Shared rate-limit counters across server instances |
 
-To get shared rate limiting, open **Storage** in your Vercel project, add **Upstash Redis** (free plan), connect it, and redeploy once.
+To get shared rate limiting, open **Storage** in your Vercel project, add **Redis** (free plan), connect it, and redeploy once.
 
 ### Add your own documents
 

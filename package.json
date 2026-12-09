@@ -17,5 +17,8 @@
     "build": "node scripts/build-index.js",
     "test": "node scripts/build-index.js && node tests/api.test.mjs",
     "format": "npx prettier --write \"{api,assets,lib,scripts,tests}/**/*.{js,mjs,css}\""
+  },
+  "dependencies": {
+    "redis": "^6.4.0"
   }
 }
