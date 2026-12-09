@@ -1,1 +1,21 @@
-{"name":"voice-assistant-ui","private":true,"type":"module","scripts":{"index":"node scripts/build-index.js"}}
+{
+  "name": "vox-voice-assistant",
+  "version": "1.0.0",
+  "description": "Voice assistant with chat and document Q&A (RAG), 3D avatars and hands-free live mode. Static page plus one serverless function on Vercel.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "author": "Utkarsh Dwivedi",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Utkarsh22d/Voice-Assistant.git"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "node scripts/build-index.js",
+    "test": "node scripts/build-index.js && node tests/api.test.mjs",
+    "format": "npx prettier --write \"{api,assets,lib,scripts,tests}/**/*.{js,mjs,css}\""
+  }
+}

@@ -1,66 +1,95 @@
 # Vox: Voice Assistant
 
-**Live demo: https://voice-assistant-ui-six.vercel.app**
+A voice assistant for the web with two modes: everyday **Chat**, and **RAG** (retrieval-augmented generation), which answers questions only from your own documents and shows its sources. It speaks and listens in the browser, has two animated 3D avatars, and runs entirely on free tiers.
 
-A free-stack voice assistant with two modes, switched by the buttons at the top:
+**Live demo: https://voice-assistant-ui-six.vercel.app** (use Chrome or Edge for voice input)
 
-- **Chat**: everyday conversation, emoji avatar with headphones, British female voice.
-- **RAG**: answers only from your documents, with sources shown, face avatar, British male voice.
+## Features
 
-The AI is gpt-oss-120b on Groq (free tier). Voice input and output use the browser's built-in speech tools. The original Python version lives in `python-assistant/`.
+- **Chat mode**: conversation with a glossy emoji avatar whose face reacts to the conversation; British female voice.
+- **RAG mode**: answers grounded in the files in `documents/`, with a match score and passage for every source; portrait avatar; British male voice.
+- **Live mode**: hands-free conversation. Vox listens, answers aloud, and listens again.
+- **Built-in commands**: instant answers for the time and for opening about 40 popular websites ("open LinkedIn", "take me to Netflix").
+- **Safe by design**: Vox's rules block private data and prompt injection, replies are signed so chat history cannot be forged, and each visitor is rate limited.
 
-## How it is deployed
+## How it works
 
-The Vercel project is linked to this GitHub repository. **Every push to `main` is built and published automatically**, so the live site always matches the repo. There is nothing to run by hand.
+```
+Browser (index.html + assets/)                         Vercel serverless function
+┌────────────────────────────────┐   POST /api/chat    ┌───────────────────────────────┐
+│ type or speak                  │ ──────────────────▶ │ api/chat.js                   │
+│ built-in commands (no server)  │                     │   lib/guard.js   rate limits  │
+│ show answer, speak it, animate │ ◀────────────────── │   lib/search.js  BM25 search  │
+└────────────────────────────────┘      reply          │   lib/llm.js     Groq call    │
+                                                       └───────────────┬───────────────┘
+                                                                       ▼
+                                                        Groq API (gpt-oss-120b, free tier)
+```
 
-During each build, Vercel runs `scripts/build-index.js`. It copies `index.html` and `assets/` into `public/` and cuts everything in `documents/` into search chunks in `data/chunks.json`.
+1. Simple commands are answered in the browser. Everything else goes to `/api/chat`.
+2. The server checks the request came from the site itself and is within the rate limits.
+3. In RAG mode it finds the best passages in your documents (BM25 keyword search; a small library is sent whole) and asks the model to answer using only those. In Chat mode it forwards the recent conversation.
+4. The reply comes back with its route, sources and timings, and is shown, spoken and animated.
 
-## Add your own documents
+## Project structure
 
-1. Put `.md` or `.txt` files in `documents/` (convert PDFs to text first).
-2. Commit and push to `main`.
-3. Wait about a minute. Vercel rebuilds the index and the site goes live with the new documents.
+| Path                         | Purpose                                                                                         |
+| ---------------------------- | ----------------------------------------------------------------------------------------------- |
+| `index.html`                 | Page layout                                                                                     |
+| `assets/styles.css`          | Colours, sizes and layout (light and dark)                                                      |
+| `assets/app.js`              | Main program: sending messages, modes, wiring                                                   |
+| `assets/chat-view.js`        | Message bubbles, typing effect, Play / Copy / Details                                           |
+| `assets/voice-input.js`      | Speak button and hands-free Live mode                                                           |
+| `assets/speech.js`           | Reading answers aloud and choosing the voice                                                    |
+| `assets/commands.js`         | Built-in commands; add new websites here                                                        |
+| `assets/mood.js`, `state.js` | Shared "what is Vox doing" state                                                                |
+| `assets/*-avatar.js` and kit | The two 3D avatars (`emoji-avatar`, `face-avatar`, `face-painter`, `expressions`, `avatar-kit`) |
+| `api/chat.js`                | The server function that answers questions                                                      |
+| `lib/guard.js`               | Same-site check and per-visitor rate limits                                                     |
+| `lib/llm.js`                 | Vox's rules, the Groq call, signed chat history                                                 |
+| `lib/search.js`              | Document search                                                                                 |
+| `documents/`                 | Your source files (`.md` or `.txt`)                                                             |
+| `scripts/build-index.js`     | Build step: copies the site to `public/`, indexes `documents/`                                  |
+| `tests/`                     | Server tests (`npm test`)                                                                       |
+| `python-assistant/`          | The original Python version (see its own README)                                                |
 
-Optional: run `node scripts/build-index.js` locally to preview the chunks. You do not need to commit `data/chunks.json` yourself; the build regenerates it.
+Every code file begins with a plain-English comment explaining its job.
 
-## Files
+## Deploy your own
 
-Every code file starts with a plain-English comment explaining what it is for.
+1. Fork this repository and import it on [vercel.com](https://vercel.com) (Add New → Project). Leave the build settings alone; `vercel.json` sets them.
+2. Add the environment variable `GROQ_API_KEY` ([free key](https://console.groq.com/keys)).
+3. Deploy. Every later push to `main` is built and published automatically.
 
-- `index.html`: the layout of the page (what is on the screen)
-- `assets/styles.css`: colours, sizes and layout
-- `assets/app.js`: the main program that connects everything (send a message, show the answer, switch modes)
-- `assets/chat-view.js`: draws the conversation (bubbles, typing dots, Play / Copy / Details)
-- `assets/voice-input.js`: the Speak button and hands-free Live mode
-- `assets/speech.js`: reads answers aloud and picks the voice
-- `assets/commands.js`: instant built-in commands (time, play music, open a website); add new websites here
-- `assets/mood.js`, `assets/state.js`: the shared "what is Vox doing right now" state
-- `assets/emoji-avatar.js`, `assets/face-avatar.js`, `assets/face-painter.js`, `assets/expressions.js`, `assets/avatar-kit.js`: the two 3D avatars
-- `api/chat.js`: the server function that answers questions
-- `lib/guard.js`: rate limits and the same-site check
-- `lib/llm.js`: Vox's rules, the Groq call and signed chat history
-- `lib/search.js`: document search
-- `documents/`: your source files (`.md` or `.txt`)
-- `data/chunks.json`: searchable chunks, generated from `documents/` at build time
-- `scripts/build-index.js`: the build step described above
-- `vercel.json`: build command, output folder `public`, and function settings (30 second limit, bundles `data/`)
+### Configuration
 
-## Set up from scratch
+| Variable                                                              | Required    | Purpose                                            |
+| --------------------------------------------------------------------- | ----------- | -------------------------------------------------- |
+| `GROQ_API_KEY`                                                        | yes         | Groq API key                                       |
+| `GROQ_MODEL`                                                          | no          | Model name (default `openai/gpt-oss-120b`)         |
+| `UPSTASH_REDIS_REST_URL` / `_TOKEN` (or `KV_REST_API_URL` / `_TOKEN`) | recommended | Shared rate-limit counters across server instances |
 
-1. Fork or push this repository to your GitHub account.
-2. On vercel.com choose Add New -> Project and import the repository.
-3. Leave the build settings alone. `vercel.json` already sets the build command and output folder.
-4. Before the first deploy, add the environment variable `GROQ_API_KEY` with your Groq key.
-5. Deploy. Vercel gives you an `https://...vercel.app` link.
+To get shared rate limiting, open **Storage** in your Vercel project, add **Upstash Redis** (free plan), connect it, and redeploy once.
 
-Open the site over that https link so the microphone works. Use Chrome or Edge for voice input.
+### Add your own documents
+
+Put `.md` or `.txt` files in `documents/` (convert PDFs to text first), commit and push. The build re-indexes them automatically. Anything in `documents/` is visible to anyone who can see the repository and to anyone who asks the live site, so never add private material.
+
+## Development
+
+```bash
+npm test          # builds the index and runs the server tests (no API key needed)
+npm run build     # build public/ and data/chunks.json locally
+npm run format    # format the code with Prettier
+```
+
+To try the page locally, run `npm run build` and serve `public/` with any static server (for example `python3 -m http.server -d public`). Voice input needs `localhost` or HTTPS, and the chat itself needs the deployed `/api/chat`.
 
 ## Limits
 
-- Each visitor gets 20 requests per minute and 150 per day. Only requests from the site's own pages are accepted. The counts are shared across all server copies if a Redis store is connected (see below); otherwise each copy counts on its own, which is only best effort.
-- Document search is keyword based (BM25), not embedding based, so it fits in a serverless function. While the library is small, the whole library is sent to the AI instead.
-- Documents in this repository are visible to anyone who can see the repo, and the live site answers questions about them. Do not add private material.
+- 20 requests per minute and 150 per day per visitor; only requests from the site's own pages are accepted.
+- Search is keyword based (BM25), not embedding based, so it fits in a serverless function.
 
-## Protect the Groq quota (recommended, 2 minutes)
+## License
 
-In the Vercel project open **Storage**, add **Upstash Redis** (free plan) and connect it to this project. Vercel adds the `KV_REST_API_URL` and `KV_REST_API_TOKEN` variables for you; redeploy once. The limiter uses them automatically.
+[MIT](LICENSE) © Utkarsh Dwivedi
