@@ -51,7 +51,3 @@ Open the site over that https link so the microphone works. Use Chrome or Edge f
 ## Protect the Groq quota (recommended, 2 minutes)
 
 In the Vercel project open **Storage**, add **Upstash Redis** (free plan) and connect it to this project. Vercel adds the `KV_REST_API_URL` and `KV_REST_API_TOKEN` variables for you; redeploy once. The limiter uses them automatically.
-
-## Contact details and privacy
-
-The system prompt lets Vox share only the professional contact details (work email, LinkedIn, GitHub) when asked how to reach or hire the candidate, and nothing else personal. The work email is not stored in this public repo: set it as the `CONTACT_EMAIL` environment variable in Vercel. If it is not set, Vox points people to LinkedIn.

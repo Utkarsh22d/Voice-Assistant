@@ -1,6 +1,6 @@
 # Utkarsh Dwivedi: AI Engineer Resume
 
-Utkarsh Dwivedi is an AI Engineer based in Noida, India. Available immediately. Professional links: LinkedIn https://www.linkedin.com/in/utkarsh-dwivedi-ai/ and GitHub https://github.com/Utkarsh22d.
+Utkarsh Dwivedi is an AI Engineer based in Noida, India. Email: utkarshdwivedi8317@gmail.com. Available immediately.
 
 ## Profile summary
 AI Engineer in Noida with hands-on experience building and evaluating LLM applications, including RAG, agent workflows and human-in-the-loop evaluation for Amazon's Nova Act project. Skilled in LangChain, LangGraph, n8n, Python and SQL, with working knowledge of machine learning and deep learning. Seeking an AI Engineer role to build reliable LLM applications.
