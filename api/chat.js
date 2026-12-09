@@ -73,16 +73,6 @@ async function groq(messages, max) {
   return (out || '').trim() || "Sorry, I couldn't come up with an answer. Try asking again.";
 }
 
-async function wiki(q) {
-  const topic = q.replace(/wikipedia/ig, '').trim();
-  const s = await (await fetch(`https://en.wikipedia.org/w/rest.php/v1/search/title?q=${encodeURIComponent(topic)}&limit=1`)).json();
-  const key = s.pages?.[0]?.key;
-  if (!key) return "I couldn't find that topic on Wikipedia.";
-  const r = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(key)}`);
-  if (!r.ok) return "I couldn't find that topic on Wikipedia.";
-  return ((await r.json()).extract || '').split(/(?<=[.!?])\s+/).slice(0, 2).join(' ');
-}
-
 // Rate limiting. With a shared Redis (Upstash, free via Vercel Marketplace) the counts are
 // shared by every copy of the function and survive restarts. Without it, each copy counts
 // on its own in memory (best effort only).
@@ -154,10 +144,6 @@ export default async function handler(req, res) {
       ], 250);
       timings.llm = Date.now() - t;
       return res.json({ reply, route: 'documents', sources, timings });
-    }
-    if (q.includes('wikipedia')) {
-      const t = Date.now(); const reply = await wiki(text); timings.retrieve = Date.now() - t;
-      return res.json({ reply, route: 'wikipedia', sources: [], timings });
     }
     const t = Date.now();
     const reply = await groq([

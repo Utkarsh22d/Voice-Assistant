@@ -26,7 +26,7 @@ Optional: run `node scripts/build-index.js` locally to preview the chunks. You d
 ## Files
 
 - `index.html`: the whole interface (chat, microphone, hands-free live mode, avatars)
-- `api/chat.js`: serverless function (routing, document search, Groq and Wikipedia calls, system rules)
+- `api/chat.js`: serverless function (routing, document search, Groq calls, system rules)
 - `documents/`: your source files (`.md` or `.txt`)
 - `data/chunks.json`: searchable chunks, generated from `documents/` at build time
 - `scripts/build-index.js`: the build step described above

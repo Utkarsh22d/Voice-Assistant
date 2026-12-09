@@ -212,7 +212,7 @@ body.live #avatar{top:var(--lt);width:var(--L);height:var(--L);left:calc(50% - v
 <script type="module">
 const $ = s => document.querySelector(s);
 const col = $('#col'), log = $('#log'), input = $('#text'), mic = $('#mic'), sendBtn = $('#send'), wave = $('#wave');
-const ROUTE = {command: 'Built-in command', documents: 'Your documents', wikipedia: 'Wikipedia', ai: 'General AI'};
+const ROUTE = {command: 'Built-in command', documents: 'Your documents', ai: 'General AI'};
 const STATUS = {idle: 'Online', listening: 'Listening…', thinking: 'Thinking…', speaking: 'Speaking…'};
 const S = {mood: 'idle', level: 0, pulse: 0, talking: false, expr: 'idle'};
 let exprT = 0;
@@ -271,13 +271,62 @@ function addActions(body, d){
   body.append(a, det);
 }
 
+// Websites Vox can open by voice ("open linkedin"). Each row: label, address, then every name that should match.
+const SITES = [
+  ['YouTube', 'https://youtube.com', 'youtube', 'you tube'],
+  ['Google', 'https://google.com', 'google', 'google search'],
+  ['Gmail', 'https://mail.google.com', 'gmail', 'google mail', 'mail', 'email', 'my email'],
+  ['Google Maps', 'https://maps.google.com', 'google maps', 'maps'],
+  ['Google Drive', 'https://drive.google.com', 'google drive', 'drive'],
+  ['Google Docs', 'https://docs.google.com', 'google docs', 'docs'],
+  ['Google Calendar', 'https://calendar.google.com', 'google calendar', 'calendar'],
+  ['Google Meet', 'https://meet.google.com', 'google meet', 'meet'],
+  ['LinkedIn', 'https://linkedin.com', 'linkedin', 'linked in'],
+  ['Instagram', 'https://instagram.com', 'instagram', 'insta'],
+  ['Facebook', 'https://facebook.com', 'facebook'],
+  ['X', 'https://x.com', 'x', 'twitter'],
+  ['WhatsApp', 'https://web.whatsapp.com', 'whatsapp', 'whats app'],
+  ['Telegram', 'https://web.telegram.org', 'telegram'],
+  ['Snapchat', 'https://snapchat.com', 'snapchat'],
+  ['Pinterest', 'https://pinterest.com', 'pinterest'],
+  ['Reddit', 'https://reddit.com', 'reddit'],
+  ['Netflix', 'https://netflix.com', 'netflix'],
+  ['Prime Video', 'https://primevideo.com', 'prime video', 'amazon prime', 'prime'],
+  ['JioHotstar', 'https://hotstar.com', 'hotstar', 'jio hotstar', 'jiohotstar', 'disney hotstar'],
+  ['Spotify', 'https://open.spotify.com', 'spotify'],
+  ['Twitch', 'https://twitch.tv', 'twitch'],
+  ['Amazon', 'https://amazon.in', 'amazon'],
+  ['Flipkart', 'https://flipkart.com', 'flipkart'],
+  ['Swiggy', 'https://swiggy.com', 'swiggy'],
+  ['Zomato', 'https://zomato.com', 'zomato'],
+  ['IRCTC', 'https://irctc.co.in', 'irctc', 'train tickets'],
+  ['Paytm', 'https://paytm.com', 'paytm'],
+  ['Naukri', 'https://naukri.com', 'naukri'],
+  ['Indeed', 'https://in.indeed.com', 'indeed'],
+  ['GitHub', 'https://github.com', 'github', 'git hub'],
+  ['LeetCode', 'https://leetcode.com', 'leetcode', 'leet code'],
+  ['Stack Overflow', 'https://stackoverflow.com', 'stack overflow', 'stackoverflow'],
+  ['ChatGPT', 'https://chatgpt.com', 'chatgpt', 'chat gpt'],
+  ['Claude', 'https://claude.ai', 'claude'],
+  ['Notion', 'https://notion.so', 'notion'],
+  ['Canva', 'https://canva.com', 'canva'],
+  ['Zoom', 'https://zoom.us', 'zoom'],
+  ['Microsoft Teams', 'https://teams.microsoft.com', 'teams', 'microsoft teams'],
+  ['Outlook', 'https://outlook.live.com', 'outlook'],
+  ['Medium', 'https://medium.com', 'medium'],
+].sort((a, b) => Math.max(...b.slice(2).map(n => n.length)) - Math.max(...a.slice(2).map(n => n.length)));
+
 function localCommand(t){
-  const q = t.toLowerCase().replace(/[?.!,]/g, '').trim();
+  const q = t.toLowerCase().replace(/[?.!,]/g, '').trim().replace(/^((hey|ok|okay)\s+)?(vox\s+)?((can|could|would|will) you\s+)?(please\s+)?/, '');
   if (['time', 'what time is it', 'whats the time', 'what is the time', 'tell me the time'].includes(q))
     return {route: 'command', reply: 'It is ' + new Date().toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}) + '.'};
-  const sites = {youtube: 'https://youtube.com', google: 'https://google.com', leetcode: 'https://leetcode.com', spotify: 'https://spotify.com'};
-  if (q === 'play music') return {route: 'command', reply: 'Opening Spotify.', open: sites.spotify};
-  for (const k in sites) if (q.includes(k) && /\b(open|go to)\b/.test(q)) return {route: 'command', reply: 'Opening ' + k[0].toUpperCase() + k.slice(1) + '.', open: sites[k]};
+  if (q === 'play music') return {route: 'command', reply: 'Opening Spotify.', open: 'https://open.spotify.com'};
+  if (!/^(open|go to|launch|visit|take me to)\b/.test(q)) return null;
+  const rest = q.replace(/^(open|go to|launch|visit|take me to)\s+/, '').replace(/^(the|my)\s+/, '');
+  for (const [label, url, ...names] of SITES)
+    for (const n of names)
+      if (new RegExp('^' + n + '(\\s+(website|site|app|page|please))*(\\s+(and|then)\\s+.*)?$').test(rest))
+        return {route: 'command', reply: 'Opening ' + label + '.', open: url};
   return null;
 }
 
