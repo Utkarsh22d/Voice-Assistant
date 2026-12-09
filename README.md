@@ -13,7 +13,7 @@ The AI is gpt-oss-120b on Groq (free tier). Voice input and output use the brows
 
 The Vercel project is linked to this GitHub repository. **Every push to `main` is built and published automatically**, so the live site always matches the repo. There is nothing to run by hand.
 
-During each build, Vercel runs `scripts/build-index.js`. It copies `index.html` into `public/` and cuts everything in `documents/` into search chunks in `data/chunks.json`.
+During each build, Vercel runs `scripts/build-index.js`. It copies `index.html` and `assets/` into `public/` and cuts everything in `documents/` into search chunks in `data/chunks.json`.
 
 ## Add your own documents
 
@@ -25,8 +25,21 @@ Optional: run `node scripts/build-index.js` locally to preview the chunks. You d
 
 ## Files
 
-- `index.html`: the whole interface (chat, microphone, hands-free live mode, avatars)
-- `api/chat.js`: serverless function (routing, document search, Groq calls, system rules)
+Every code file starts with a plain-English comment explaining what it is for.
+
+- `index.html`: the layout of the page (what is on the screen)
+- `assets/styles.css`: colours, sizes and layout
+- `assets/app.js`: the main program that connects everything (send a message, show the answer, switch modes)
+- `assets/chat-view.js`: draws the conversation (bubbles, typing dots, Play / Copy / Details)
+- `assets/voice-input.js`: the Speak button and hands-free Live mode
+- `assets/speech.js`: reads answers aloud and picks the voice
+- `assets/commands.js`: instant built-in commands (time, play music, open a website); add new websites here
+- `assets/mood.js`, `assets/state.js`: the shared "what is Vox doing right now" state
+- `assets/emoji-avatar.js`, `assets/face-avatar.js`, `assets/face-painter.js`, `assets/expressions.js`, `assets/avatar-kit.js`: the two 3D avatars
+- `api/chat.js`: the server function that answers questions
+- `lib/guard.js`: rate limits and the same-site check
+- `lib/llm.js`: Vox's rules, the Groq call and signed chat history
+- `lib/search.js`: document search
 - `documents/`: your source files (`.md` or `.txt`)
 - `data/chunks.json`: searchable chunks, generated from `documents/` at build time
 - `scripts/build-index.js`: the build step described above
